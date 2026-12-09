@@ -140,10 +140,13 @@ export function createRouteHandlers(router: Pick<Router, "routes">, options: Rou
 				if (origin === "null" || (!origins.has(origin) && !isSameOrigin(origin, request)))
 					fail(403, "ORIGIN_NOT_ALLOWED", "Origin is not allowed");
 			}
-			const rawPath = (await context.params)[options.pathParam ?? "path"];
-			if (rawPath !== undefined && (!Array.isArray(rawPath) || rawPath.some((part) => typeof part !== "string")))
-				fail(400, "INVALID_PATH", "Invalid catch-all path");
-			const path = rawPath ?? [];
+			// Next.js names the catch-all key after its folder, and a route has at most one catch-all, so the only
+			// array in params is the path whatever its name. Strings come from dynamic segments outside the catch-all.
+			const arrays: unknown[][] = Object.values(await context.params).filter((value) => Array.isArray(value));
+			if (arrays.length > 1) throw new TypeError("params contains more than one catch-all array");
+			const rawPath = arrays[0] ?? [];
+			if (rawPath.some((part) => typeof part !== "string")) fail(400, "INVALID_PATH", "Invalid catch-all path");
+			const path = rawPath as string[];
 			const matches = table.filter(
 				({ segments }) =>
 					segments.length === path.length &&

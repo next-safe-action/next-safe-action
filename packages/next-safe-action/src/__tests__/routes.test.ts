@@ -305,7 +305,7 @@ it("sanitizes callbacks and serialization errors, converts navigation and rethro
 	}
 });
 
-it("supports root and custom catch-all names and protects protocol headers", async () => {
+it("supports the root and any catch-all folder name and protects protocol headers", async () => {
 	const router = createRouter().post(echo(), "/", {
 		headers: {
 			"cache-control": "public",
@@ -314,7 +314,7 @@ it("supports root and custom catch-all names and protects protocol headers", asy
 			"x-example": "yes",
 		},
 	});
-	const handlers = createRouteHandlers(router, { pathParam: "segments" });
+	const handlers = createRouteHandlers(router);
 	const result = await handlers.POST(new Request("https://app.test", { method: "POST" }), {
 		params: Promise.resolve({}),
 	});
@@ -327,6 +327,52 @@ it("supports root and custom catch-all names and protects protocol headers", asy
 		params: Promise.resolve({ segments: ["missing"] }),
 	});
 	expect(missing.status).toBe(404);
+});
+
+it("reads the catch-all path from the only array in params", async () => {
+	const user = client.inputSchema(z.object({ id: z.string() })).action(async ({ parsedInput }) => parsedInput);
+	const router = createRouter().post(user, "/users/{id}");
+	const send = (params: Record<string, string | string[] | undefined>) =>
+		createRouteHandlers(router).POST(
+			new Request("https://app.test/api/users/42", {
+				method: "POST",
+				body: "{}",
+				headers: { "content-type": "application/json" },
+			}),
+			{
+				params: Promise.resolve(params),
+			}
+		);
+	for (const params of [
+		{ path: ["users", "42"] },
+		{ slug: ["users", "42"] },
+		{ version: "v1", slug: ["users", "42"] },
+	]) {
+		const response = await send(params);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ data: { id: "42" } });
+	}
+	const invalid = await send({ slug: ["users", 1] as unknown as string[] });
+	expect(invalid.status).toBe(400);
+	expect(await invalid.json()).toEqual({ httpError: { code: "INVALID_PATH", message: "Invalid catch-all path" } });
+});
+
+it("rejects params with more than one catch-all array as an internal error", async () => {
+	const onError = vi.fn();
+	const response = await createRouteHandlers(createRouter().post(echo(), "/users"), { onError }).POST(
+		new Request("https://app.test/api/users", {
+			method: "POST",
+			body: "{}",
+			headers: { "content-type": "application/json" },
+		}),
+		{ params: Promise.resolve({ path: ["users"], slug: ["other"] }) }
+	);
+	expect(response.status).toBe(500);
+	expect(await response.json()).toEqual({ httpError: { code: "INTERNAL_ERROR", message: "Internal server error" } });
+	expect(onError).toHaveBeenCalledTimes(1);
+	const [error] = onError.mock.calls[0]!;
+	expect(error).toBeInstanceOf(TypeError);
+	expect((error as TypeError).message).toBe("params contains more than one catch-all array");
 });
 
 it("exposes only routed actions and adds no enumerable keys to actions", async () => {

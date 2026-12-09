@@ -69,7 +69,7 @@ import { router } from "@/lib/router";
 export const { POST, PUT, PATCH, DELETE } = createRouteHandlers(router);
 ```
 
-Route paths are relative to the catch-all folder, so `/users` is served at `/api/users`. Use an optional catch-all (`[[...path]]`) so that a route with path `/` can match the folder root.
+Route paths are relative to the catch-all folder, so `/users` is served at `/api/users`. Use an optional catch-all (`[[...path]]`) so that a route with path `/` can match the folder root. The folder can have any name, for example `[[...slug]]`: the handler reads the path from the only array in `params`.
 
 </Step>
 <Step>
@@ -124,7 +124,7 @@ A `"use server"` file can export only async functions. If the router needs a val
 - Duplicate routes, and overlapping templates where neither is more concrete (`/a/{x}` and `/{y}/b`), throw when the route is added.
 - An unknown path returns `404`. A known path with a different method returns `405` with an `Allow` header.
 - Methods that the route file does not export, such as `GET`, are answered by Next.js with its own `405`, outside the route handlers' JSON format.
-- If your catch-all folder has another name, for example `[[...slug]]`, set `pathParam: "slug"`. It must match the folder name.
+- The catch-all folder can have any name. The handler uses the only array in `params` as the path, and ignores string values from dynamic folders outside the catch-all, such as `[version]` in `app/api/[version]/[[...path]]`. Those values do not reach the action. To give a version to the action, put it in a [router prefix](#subrouters) such as `/{version}` instead.
 
 ## Subrouters
 
@@ -239,7 +239,7 @@ The route handler error codes are:
 | `400` | `INVALID_JSON` | The body is not valid UTF-8 JSON. |
 | `400` | `INVALID_INPUT` | The path has parameters and the body is not a JSON object. |
 | `400` | `INVALID_STATE` | Invalid stateful envelope or previous result. |
-| `400` | `INVALID_PATH` | The `pathParam` segment is not a catch-all array. |
+| `400` | `INVALID_PATH` | The catch-all array in `params` contains a segment that is not a string. |
 | `401` | `UNAUTHORIZED` | The action or its middleware called `unauthorized()`. |
 | `403` | `FORBIDDEN` | The action or its middleware called `forbidden()`. |
 | `403` | `ORIGIN_NOT_ALLOWED` | See [Origin check](#origin-check). |
@@ -576,11 +576,6 @@ Returns `{ POST, PUT, PATCH, DELETE }` for the route file.
 
 <TypeTable
 	type={{
-		pathParam: {
-			description: "Name of the catch-all segment. Must match the folder name.",
-			type: "string",
-			default: '"path"',
-		},
 		maxBodyBytes: {
 			description: "Maximum request body size in bytes.",
 			type: "number",

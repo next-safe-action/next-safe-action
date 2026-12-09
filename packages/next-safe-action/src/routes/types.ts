@@ -146,7 +146,6 @@ export type Router<Prefix extends string = ""> = Readonly<{
 }>;
 
 export type RouteHandlersOptions = {
-	pathParam?: string;
 	maxBodyBytes?: number;
 	/** Other origins that the origin check accepts. The route handlers send no CORS headers. */
 	allowedOrigins?: readonly string[];
