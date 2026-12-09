@@ -244,6 +244,9 @@ importers:
       oxlint:
         specifier: 'catalog:'
         version: 1.93.0(oxlint-tsgolint@7.0.2007)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2007
       turbo:
         specifier: ^2.11.11
         version: 2.11.11

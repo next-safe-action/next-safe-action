@@ -37,6 +37,7 @@
 		"@manypkg/cli": "^0.25.1",
 		"oxfmt": "catalog:",
 		"oxlint": "catalog:",
+		"oxlint-tsgolint": "catalog:",
 		"turbo": "^2.11.11",
 		"typescript": "catalog:"
 	},
