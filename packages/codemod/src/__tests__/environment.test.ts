@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test } from "vitest";
 import { checkEnvironment, minVersion } from "../environment";
+import { DIST_TAG, distTagOf } from "../rules";
 import { writeFiles } from "./helpers";
 
 const dirs: string[] = [];
@@ -64,7 +65,7 @@ test("prefers the installed version and the installed adapter's peer range", () 
 			pkg: "@next-safe-action/adapter-tanstack-query",
 			found: "0.1.0 (installed, peer next-safe-action >= 8.0.0)",
 			status: "upgrade",
-			fix: "Run `npm install @next-safe-action/adapter-tanstack-query@latest`.",
+			fix: `Run \`npm install @next-safe-action/adapter-tanstack-query@${DIST_TAG}\`.`,
 		},
 		{
 			pkg: "@next-safe-action/adapter-better-auth",
@@ -73,6 +74,40 @@ test("prefers the installed version and the installed adapter's peer range", () 
 			fix: "",
 		},
 	]);
+});
+
+test("accepts v9 prereleases of next-safe-action and adapters whose peer range starts at one", () => {
+	const dir = mkdtempSync(path.join(tmpdir(), "nsa-codemod-env-"));
+	dirs.push(dir);
+	writeFiles(dir, {
+		"package.json": JSON.stringify({
+			dependencies: {
+				"next": "15.1.0-canary.3",
+				"next-safe-action": "9.0.0-beta.1",
+				"@next-safe-action/adapter-better-auth": "0.2.0-beta.0",
+			},
+		}),
+		"node_modules/@next-safe-action/adapter-better-auth/package.json": JSON.stringify({
+			version: "0.2.0-beta.0",
+			peerDependencies: { "next-safe-action": ">=9.0.0-beta.0" },
+		}),
+	});
+	const statuses = Object.fromEntries(
+		checkEnvironment([path.join(dir, "package.json")], dir)
+			.filter((i) => i.file === "package.json")
+			.map((i) => [i.package, i.status])
+	);
+	expect(statuses).toEqual({
+		"next-safe-action": "ok",
+		// Only next-safe-action prereleases count: a Next.js canary can predate the API that v9 needs.
+		"next": "upgrade",
+		"@next-safe-action/adapter-better-auth": "ok",
+	});
+});
+
+test("install commands use the dist-tag of the codemod's own release channel", () => {
+	expect(distTagOf("0.1.0-beta.0")).toBe("beta");
+	expect(distTagOf("0.1.0")).toBe("latest");
 });
 
 test("reports an unknown dependency check when no package.json is in the scanned files", () => {

@@ -52,9 +52,14 @@ test("environment requirements match the core and adapter manifests", () => {
 		const adapterManifest = JSON.parse(
 			readFileSync(path.join(ROOT, "packages", adapter.replace("@next-safe-action/", ""), "package.json"), "utf8")
 		);
-		expect(adapterManifest.peerDependencies["next-safe-action"], adapter).toBe(
-			`>= ${ENV_REQUIREMENTS["next-safe-action"]}`
-		);
+		const peer = adapterManifest.peerDependencies["next-safe-action"];
+		// While the core is a v9 prerelease, `changeset version` rewrites the peer to `>=9.0.0-<tag>.<n>`.
+		// The stable range must come back before the stable release, so this accepts nothing else then.
+		if (manifest.version.startsWith(`${ENV_REQUIREMENTS["next-safe-action"]}-`) && peer.includes("-")) {
+			expect(peer, adapter).toMatch(/^>=9\.0\.0-[a-z]+\.\d+$/);
+		} else {
+			expect(peer, adapter).toBe(`>= ${ENV_REQUIREMENTS["next-safe-action"]}`);
+		}
 	}
 });
 

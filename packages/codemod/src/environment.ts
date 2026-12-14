@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { ADAPTERS, ENV_REQUIREMENTS, NSA_PACKAGE } from "./rules";
+import { ADAPTERS, DIST_TAG, ENV_REQUIREMENTS, NSA_PACKAGE } from "./rules";
 
 export type EnvStatus = "ok" | "upgrade" | "unknown";
 
@@ -86,6 +86,9 @@ const record = (deps: unknown): Record<string, string> =>
 const NEXT_FIX = "Upgrade Next.js to 15.1.0 or later, for example with `npx @next/codemod@latest upgrade latest`.";
 const REACT_FIX = "Upgrade react and react-dom to 19 or later (the Next.js upgrade codemod does this).";
 
+/** Lowest next-safe-action v9 version, prereleases included, so projects on a v9 beta pass the checks. */
+const NSA_MINIMUM = `${ENV_REQUIREMENTS[NSA_PACKAGE]}-0`;
+
 /** V9-04: environment checks. Reports only, never writes package.json. */
 export function checkEnvironment(files: string[], cwd: string): EnvItem[] {
 	const items: EnvItem[] = [];
@@ -111,12 +114,12 @@ export function checkEnvironment(files: string[], cwd: string): EnvItem[] {
 			const found = typeof installed === "string" ? `${installed} (installed)` : `${declared} (declared)`;
 			const version = typeof installed === "string" ? parseVersion(installed) : minVersion(declared);
 			const required = ENV_REQUIREMENTS[pkg];
-			const status = versionCheck(version, required);
+			const status = versionCheck(version, pkg === NSA_PACKAGE ? NSA_MINIMUM : required);
 			const fix =
 				status === "unknown"
 					? `Could not read a version from "${declared}"; make sure it resolves to ${pkg} ${required} or later.`
 					: pkg === NSA_PACKAGE
-						? `Run \`${install} ${NSA_PACKAGE}@latest\`${where}.`
+						? `Run \`${install} ${NSA_PACKAGE}@${DIST_TAG}\`${where}.`
 						: pkg === "next"
 							? NEXT_FIX
 							: REACT_FIX;
@@ -129,12 +132,7 @@ export function checkEnvironment(files: string[], cwd: string): EnvItem[] {
 			const installed = installedManifest(dir, adapter);
 			const peer = record(installed?.peerDependencies)[NSA_PACKAGE];
 			const peerMin = peer === undefined ? undefined : minVersion(peer);
-			const status: EnvStatus =
-				peerMin === undefined
-					? "unknown"
-					: satisfies(peerMin, parseVersion(ENV_REQUIREMENTS[NSA_PACKAGE])!)
-						? "ok"
-						: "upgrade";
+			const status = versionCheck(peerMin, NSA_MINIMUM);
 			items.push({
 				rule: "V9-04",
 				file: rel(file),
@@ -147,8 +145,8 @@ export function checkEnvironment(files: string[], cwd: string): EnvItem[] {
 				status,
 				fix:
 					status === "unknown"
-						? `Could not confirm a next-safe-action v9 compatible release (not installed, or the version is not readable); run \`${install} ${adapter}@latest\`${where}.`
-						: `Run \`${install} ${adapter}@latest\`${where}.`,
+						? `Could not confirm a next-safe-action v9 compatible release (not installed, or the version is not readable); run \`${install} ${adapter}@${DIST_TAG}\`${where}.`
+						: `Run \`${install} ${adapter}@${DIST_TAG}\`${where}.`,
 			});
 		}
 

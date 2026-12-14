@@ -1,6 +1,7 @@
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DIST_TAG } from "../rules";
 import type { Report } from "../run";
 
 export const FIXTURES = path.join(import.meta.dirname, "fixtures");
@@ -29,8 +30,13 @@ export function readTree(root: string): Record<string, string> {
 	return out;
 }
 
-/** Drops the entry that depends on the Node.js version running the tests. */
+/**
+ * Drops the entry that depends on the Node.js version running the tests, and writes install commands
+ * with `@latest`, so the snapshots stay the same while the codemod itself is a prerelease.
+ */
 export const stableReport = (report: Report): Report => ({
 	...report,
-	environment: report.environment.filter((e) => e.file !== "(current Node.js runtime)"),
+	environment: report.environment
+		.filter((e) => e.file !== "(current Node.js runtime)")
+		.map((e) => ({ ...e, fix: e.fix.replaceAll(`${e.package}@${DIST_TAG}`, `${e.package}@latest`) })),
 });

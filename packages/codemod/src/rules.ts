@@ -1,6 +1,7 @@
 // Single source of truth for the v8 -> v9 migration. The drift test in `__tests__/drift.test.ts`
 // checks this table against the core package source, so a rename or a new client method in core
 // cannot silently fall out of sync with the codemod.
+import { readFileSync } from "node:fs";
 
 export type RuleId = "V9-01" | "V9-02" | "V9-03" | "V9-04";
 
@@ -49,6 +50,16 @@ export const ENV_REQUIREMENTS = {
 	"next-safe-action": "9.0.0",
 	"node": "18.18.0",
 } as const;
+
+/** npm dist-tag of a version's release channel: `0.1.0-beta.2` is published as `beta`, `0.1.0` as `latest`. */
+export const distTagOf = (version: string): string => /-([a-z]+)/.exec(version)?.[1] ?? "latest";
+
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
+	version: string;
+};
+
+/** Suggested install commands use the codemod's own channel: during a v9 beta, `@latest` is still v8. */
+export const DIST_TAG = distTagOf(version);
 
 /** Adapters must be on a release whose `next-safe-action` peer range starts at v9. */
 export const ADAPTERS = [

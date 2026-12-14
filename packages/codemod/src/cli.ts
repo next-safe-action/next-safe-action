@@ -3,10 +3,10 @@ import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { gitStatus } from "./files";
-import { RULES, type RuleId } from "./rules";
+import { DIST_TAG, RULES, type RuleId } from "./rules";
 import { type Report, runV9 } from "./run";
 
-const HELP = `Usage: npx @next-safe-action/codemod@latest v9 [paths...] [options]
+const HELP = `Usage: npx @next-safe-action/codemod@${DIST_TAG} v9 [paths...] [options]
 
 Migrates a next-safe-action v8 project to v9. Paths default to the current directory.
 
