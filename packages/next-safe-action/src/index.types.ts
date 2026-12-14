@@ -357,7 +357,17 @@ export type StatefulServerCodeFn<
 		ctx: Prettify<Ctx>;
 		metadata: Metadata;
 	},
-	utils: { prevResult: Prettify<SafeActionResult<ServerError, Schema, ShapedErrors, Data>> }
+	utils: {
+		/**
+		 * Result of the previous execution, or `{}` on the first one.
+		 *
+		 * **Untrusted client data**: the browser (or the HTTP client) sends it back with every call, and Server Actions do
+		 * not validate it. Never save it, save a state computed from it, or use it to decide permissions.
+		 *
+		 * {@link https://next-safe-action.dev/docs/advanced/untrusted-client-data#previous-results See docs for more information}
+		 */
+		prevResult: Prettify<SafeActionResult<ServerError, Schema, ShapedErrors, Data>>;
+	}
 ) => Promise<Data>;
 
 /**

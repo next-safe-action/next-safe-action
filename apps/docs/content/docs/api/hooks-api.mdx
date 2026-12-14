@@ -353,7 +353,7 @@ This is enforced at the type level: when the action returns data, that data must
 
 If a fresh `currentState` commits while a dispatch is in flight, that dispatch's return value is discarded as stale: it was computed from a revision the server has already moved past, so the revalidated payload stays authoritative for everything queued behind it.
 
-`prevResult` handed to the server always carries a `data` branch: when a dispatch fails, the hook substitutes the last confirmed state, so one rejected write cannot leave the rest of the queue without a base.
+`prevResult` handed to the server always carries a `data` branch: when a dispatch fails, the hook substitutes the last confirmed state, so one rejected write cannot leave the rest of the queue without a base. The client sends this value, so an action that writes must load the current state from the database instead. See [Untrusted client data](/docs/advanced/untrusted-client-data#previous-results).
 
 ### Callbacks
 

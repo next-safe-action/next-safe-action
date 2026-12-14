@@ -94,7 +94,17 @@ type BaseRouteConfig<Action extends RouteAction, Status extends ErrorStatus> = {
 	headers?: HeadersInit;
 	serverErrorStatus?: (error: InferServerError<Action>) => NoInfer<Status>;
 	openapi?: RouteOpenApi<Status>;
-} & (IsStateful<Action> extends true ? { stateSchema: Schema } : { stateSchema?: never });
+} & (IsStateful<Action> extends true
+	? {
+			/**
+			 * Validates the `prevResult` that the HTTP client sends. It checks the shape of the value, not where it comes
+			 * from: a client can send any state that matches. The action must not save it or use it to decide permissions.
+			 *
+			 * {@link https://next-safe-action.dev/docs/advanced/route-handlers#stateful-actions See docs for more information}
+			 */
+			stateSchema: Schema;
+		}
+	: { stateSchema?: never });
 /**
  * Per-route HTTP configuration. Path parameters merge into the input object unless `mapInput` builds the input, and
  * `stateSchema` is required for stateful actions.

@@ -20,13 +20,14 @@ export const resetItems = async () => {
 export const moveItem = action
 	.metadata({ actionName: "moveItem" })
 	.inputSchema(moveSchema)
-	.stateAction(async ({ parsedInput }, { prevResult }) => {
+	.stateAction(async ({ parsedInput }) => {
 		// Slow enough to click through, so overlapping dispatches are easy to trigger.
 		await new Promise((res) => setTimeout(res, 1200));
 
-		// Always defined: `useOptimisticStateAction` substitutes the last confirmed state when a
-		// dispatch fails, so one rejected write can't leave the queue without a base.
-		const next = reorder(prevResult.data!, parsedInput);
+		// Build on the stored items, not on `prevResult.data`: the browser sends that value, so a
+		// user could replace it and save any list. The queue still matters, because each move reads
+		// what the previous one saved.
+		const next = reorder(stored, parsedInput);
 		stored = next;
 
 		// Required, even though the action already returns the next state. `resetItems` revalidates,

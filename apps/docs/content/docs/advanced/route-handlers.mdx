@@ -320,7 +320,7 @@ The request body is an envelope with only `input` and `prevResult` keys:
 - Path parameters merge into `input`, and `mapInput` receives only `input`, after the state validation.
 
 <Callout type="warn">
-`prevResult` is untrusted client data. `stateSchema` checks its shape, not its authenticity or freshness. Never derive permissions, identifiers, or server state from it that the action does not verify again. Route handlers provide no session storage, replay protection, or concurrency control. `stateSchema` applies only to HTTP requests: the Server Action transport passes previous results straight from React.
+`prevResult` is untrusted client data. `stateSchema` checks its shape, not its authenticity or freshness. Never derive permissions, identifiers, or server state from it that the action does not verify again. Route handlers provide no session storage, replay protection, or concurrency control. `stateSchema` applies only to HTTP requests: the Server Action transport passes previous results straight from React. See [Untrusted client data](/docs/advanced/untrusted-client-data#previous-results).
 </Callout>
 
 ## Responses and errors

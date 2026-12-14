@@ -70,7 +70,7 @@ type SafeStateActionFn<ServerError, Schema, BindArgsSchemas, ShapedErrors, Data>
 ) => Promise<SafeActionResult<ServerError, Schema, ShapedErrors, Data>>;
 ```
 
-Same as `SafeActionFn` but includes `prevResult` as the second-to-last parameter, before the main input.
+Same as `SafeActionFn` but includes `prevResult` as the second-to-last parameter, before the main input. The client sends `prevResult`, so [do not trust it](/docs/advanced/untrusted-client-data#previous-results).
 
 ---
 

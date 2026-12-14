@@ -3,6 +3,7 @@
 	"pages": [
 		"output-validation",
 		"bind-arguments",
+		"untrusted-client-data",
 		"extend-schemas",
 		"metadata",
 		"custom-validation-errors",

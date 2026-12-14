@@ -285,6 +285,9 @@ export class SafeActionClient<
 	/**
 	 * Define the bind args input validation schema for the action.
 	 * Cannot be called after `useValidated()`.
+	 *
+	 * Bound values are untrusted client data, even when a Server Component binds them: Next.js sends them to the
+	 * browser and back. The schemas check their shape, so check in the action that the user can access the resource.
 	 * @param bindArgsSchemas Bind args input validation schemas
 	 *
 	 * {@link https://next-safe-action.dev/docs/api/safe-action-client#bindargsschemas See docs for more information}
@@ -389,6 +392,9 @@ export class SafeActionClient<
 	/**
 	 * Define the stateful action.
 	 * To be used with the [`useStateAction`](https://next-safe-action.dev/docs/guides/hooks#usestateaction) hook.
+	 *
+	 * `prevResult` is untrusted client data and is not validated. When the action writes, load the current state from
+	 * the database instead of saving `prevResult` or a state computed from it.
 	 * @param serverCodeFn Code that will be executed on the **server side**
 	 * @param [cb] Optional callbacks that will be called after action execution, on the server.
 	 *
