@@ -31,11 +31,6 @@
 			"sourceType": "github",
 			"computedHash": "9b03bb78ec5c81c4e0546dbb78cfc970368c72dcae5482e8c59690175abbc8e7"
 		},
-		"tsdown": {
-			"source": "antfu/skills",
-			"sourceType": "github",
-			"computedHash": "0230aa0d3df7c839d7cd3efa34cf18cf203da79a06c02fc8ebfdb6cd4142b593"
-		},
 		"turborepo": {
 			"source": "vercel/turborepo",
 			"sourceType": "github",
