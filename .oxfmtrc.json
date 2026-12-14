@@ -18,7 +18,6 @@
 		"dist",
 		".turbo",
 		".next",
-		".source",
 		"*.md",
 		"*.mdx",
 		"packages/codemod/src/__tests__/fixtures"

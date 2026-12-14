@@ -10,10 +10,10 @@
 	},
 	"dependencies": {
 		"fumadocs-core": "^16.20.5",
-		"fumadocs-mdx": "^15.6.6",
+		"fumadocs-mdx": "^16.1.2",
 		"fumadocs-ui": "^16.20.5",
 		"lucide-react": "^1.91.0",
-		"motion": "^14.14.0",
+		"motion": "^15.0.2",
 		"next": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:"

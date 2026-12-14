@@ -34,7 +34,7 @@ next-safe-action is a TypeScript library for type-safe, validated Next.js Server
 | Validation | Zod ^4.6.7, Yup ^1.7.1 (Standard Schema v1) | - |
 | CSS framework | Tailwind CSS v4 | ^4.3.5 |
 | Component library | shadcn/ui (Radix UI + CVA) | ^4.24.1 |
-| Docs framework | Fumadocs (core + UI / MDX) | ^16.20.5 / ^15.6.6 |
+| Docs framework | Fumadocs (core + UI / MDX) | ^16.20.5 / ^16.1.2 |
 | Forms | react-hook-form + @hookform/resolvers | ^7.93.0 / ^7.0.16 |
 | Data fetching | TanStack Query (React Query) | ^5.108.7 |
 | Versioning | Changesets (CLI, `changesets/action` v2 in the release workflow) | ^3.2.0 |

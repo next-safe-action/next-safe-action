@@ -1,10 +1,5 @@
 import { remarkNpm, rehypeCodeDefaultOptions } from "fumadocs-core/mdx-plugins";
-import { defineDocs, defineConfig } from "fumadocs-mdx/config";
-
-export const docs = defineDocs({
-	dir: "content/docs",
-	docs: { postprocess: { includeProcessedMarkdown: true } },
-});
+import { defineConfig } from "fumadocs-mdx/config";
 
 export default defineConfig({
 	mdxOptions: {

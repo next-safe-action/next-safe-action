@@ -7,7 +7,6 @@
 		"**/build/**",
 		"**/.next/**",
 		"**/coverage/**",
-		"**/*.tsbuildinfo",
-		"**/.source/**"
+		"**/*.tsbuildinfo"
 	]
 }
