@@ -90,7 +90,6 @@ test("empty object assigns to Result (idle branch)", () => {
 	// The successful compilation IS the assertion, `{}` must be assignable
 	// to Result so that `useAction`'s `useState<Result>({})` initializer works.
 	const _idle: Result = {};
-	void _idle;
 });
 
 test("fresh object literals assign for each branch", () => {
@@ -101,10 +100,6 @@ test("fresh object literals assign for each branch", () => {
 	const _success: Result = { data: { id: "x" } };
 	const _serverErr: Result = { serverError: "oops" };
 	const _validationErr: Result = { validationErrors: { name: { _errors: ["required"] } } as Shape };
-	void _idle;
-	void _success;
-	void _serverErr;
-	void _validationErr;
 });
 
 // ─── Negative tests: compound literals must not assign ─────────────────────
@@ -117,19 +112,16 @@ test("fresh object literals assign for each branch", () => {
 test("compound {data, serverError} literal is rejected", () => {
 	// @ts-expect-error: success and server error branches are mutually exclusive
 	const _bad: Result = { data: { id: "x" }, serverError: "oops" };
-	void _bad;
 });
 
 test("compound {data, validationErrors} literal is rejected", () => {
 	// @ts-expect-error: success and validation error branches are mutually exclusive
 	const _bad: Result = { data: { id: "x" }, validationErrors: { name: { _errors: ["required"] } } as Shape };
-	void _bad;
 });
 
 test("compound {serverError, validationErrors} literal is rejected", () => {
 	// @ts-expect-error: server error and validation error branches are mutually exclusive
 	const _bad: Result = { serverError: "oops", validationErrors: { name: { _errors: ["required"] } } as Shape };
-	void _bad;
 });
 
 test("all-three-fields literal is rejected", () => {
@@ -139,7 +131,6 @@ test("all-three-fields literal is rejected", () => {
 		serverError: "oops",
 		validationErrors: { name: { _errors: ["required"] } } as Shape,
 	};
-	void _bad;
 });
 
 // ─── onError callback receives the full union (no cast needed) ─────────────
@@ -281,7 +272,6 @@ test("void-returning action: runtime `{}` still assigns to the result type", () 
 	// The successful compilation IS the assertion, the runtime idle/success
 	// shape must remain compatible with the type.
 	const _idle: VoidResult = {};
-	void _idle;
 });
 
 test("void-returning action inferred from serverCodeFn has r.data = void | undefined", async () => {
@@ -321,5 +311,4 @@ test("default SafeActionResult (Data=unknown) keeps the success branch", () => {
 	// through the success branch, this fails if the success branch has been
 	// incorrectly collapsed for non-void Data.
 	const _success: R = { data: { anything: true } };
-	void _success;
 });
