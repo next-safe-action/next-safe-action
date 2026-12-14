@@ -405,6 +405,8 @@ Responses use `JSON.stringify`, not React Flight: `Date` values become strings, 
 
 These endpoints are public HTTP APIs. The built-in protections of the Server Action transport do not apply to them.
 
+The handlers check the request origin, the content type, and the body size. Authentication is your part. For calls from other websites, see [Origins and CORS](#origins-and-cors).
+
 ### Authentication belongs in middleware
 
 Route handlers do no authentication, authorization, or rate limiting. Add them as middleware on the client, like for any other action. The middleware runs for both transports: HTTP requests and Server Action calls. `unauthorized()` and `forbidden()` (which require the [`authInterrupts`](https://nextjs.org/docs/app/api-reference/config/next-config-js/authInterrupts) option) become `401` and `403` responses:
@@ -423,25 +425,203 @@ export const authClient = createSafeActionClient().use(async ({ next }) => {
 `stateSchema` validation and `mapInput` run **before** the action is called, so before every middleware of the action, including authentication. Treat their input as unauthenticated: keep them pure, do no database work in them, and make sure their result cannot tell anonymous callers anything. If this work must be protected, authenticate in the route file before you call the route handlers.
 </Callout>
 
-### Origin check
-
-Browsers send an `Origin` header with every `POST`, `PUT`, `PATCH`, and `DELETE` request. When a request has one, the handlers accept it only if it is the same origin as the app, or if it is listed in `allowedOrigins`. The literal origin `null` is always rejected. Requests without `Origin` (curl, server-to-server calls) are accepted, and your authentication middleware must handle them.
-
-Like Next.js Server Actions, the same-origin check compares `Origin` with the scheme from `X-Forwarded-Proto` (or the request URL) and the host from `X-Forwarded-Host` (or `Host`). If your proxy terminates TLS without `X-Forwarded-Proto`, or rewrites `Host` without `X-Forwarded-Host`, browser requests fail with `403`: add your public origin to `allowedOrigins`. Make sure your proxy overwrites client-supplied `X-Forwarded-*` headers.
-
 ### Request bodies
 
 - A `Content-Type` must be `application/json` or `application/*+json`, even for an empty body, so an empty cross-site form post cannot run an action. An empty body without `Content-Type` is accepted, and a non-empty body requires one.
 - The default body limit is 1 MiB. Set `maxBodyBytes` to change it. The limit also applies to streamed bodies without `Content-Length`.
 - Invalid UTF-8 and invalid JSON return `400`.
 
+## Origins and CORS
+
+When a page in a browser calls your routes, two separate checks apply. They protect different things, and you configure them in different places:
+
+| | Origin check | CORS |
+| --- | --- | --- |
+| Who enforces it | The route handlers, on the server | The browser |
+| What it decides | Does the server run the action for this origin? | Can this page send the request and read the response? |
+| What it prevents | Another site making your users' browsers run actions (CSRF) | Another site reading your responses |
+| Where you configure it | `allowedOrigins` in `createRouteHandlers()` | Response headers in `next.config.ts` |
+
+The route handlers do the origin check for you. They never send CORS headers, because Next.js already has a place for them that also covers your other routes.
+
+### What you need to configure
+
+An origin is the scheme, the host, and the port together. `https://example.com`, `https://app.example.com`, and `http://localhost:3001` are three different origins. If your own app is the only website that calls the routes, there is nothing to configure.
+
+| Who calls the routes | `allowedOrigins` | CORS headers |
+| --- | --- | --- |
+| Pages of the same app | Not needed | Not needed |
+| Servers, scripts, and native mobile apps | Not needed | Not needed |
+| Pages of the same app, behind a [proxy that changes the host](#behind-a-reverse-proxy) | Your public origin | Not needed |
+| A website on another origin (domain, subdomain, or port) | Its origin | [Needed](#cross-origin-browser-calls) |
+| Any website, for a public API | [`"*"`](#allow-every-website) | Needed |
+
+### Origin check
+
+Browsers send an `Origin` header with every `POST`, `PUT`, `PATCH`, and `DELETE` request, and a page cannot change it. The handlers use it like this:
+
+| `Origin` header | Result |
+| --- | --- |
+| Missing (curl, server-to-server calls) | Accepted |
+| Same origin as the app | Accepted |
+| Listed in `allowedOrigins` | Accepted |
+| Anything else, including `null` | `403` with the code `ORIGIN_NOT_ALLOWED` |
+
+The app's own origin comes from the request: the host from `X-Forwarded-Host` (or `Host`), and the scheme from `X-Forwarded-Proto` (or the request URL). An `https` page on the same host is always accepted, also when a proxy terminates TLS and the app itself sees `http`. An `http` page never matches an `https` app.
+
+<Callout type="warn">
+The origin check is not authentication. A client that is not a browser can leave out the header or send any value. [Authenticate callers in middleware](#authentication-belongs-in-middleware).
+</Callout>
+
+Each entry of `allowedOrigins` is one exact origin. Entries are normalized, so a trailing slash, a default port, or uppercase letters make no difference. An invalid entry throws when `createRouteHandlers()` runs:
+
+| Entry | Result |
+| --- | --- |
+| `https://app.example.com` | Valid |
+| `https://app.example.com/` or `https://app.example.com:443` | Valid, same as above |
+| `http://localhost:3001` | Valid |
+| `app.example.com` | Error: the scheme is missing |
+| `https://app.example.com/api` | Error: an origin has no path |
+| `https://*.example.com` | Error: wildcards are not supported, list each origin |
+
+This option is not related to [`serverActions.allowedOrigins`](https://nextjs.org/docs/app/api-reference/config/next-config-js/serverActions) in the Next.js config, which applies only to Server Actions.
+
 ### Cross-origin browser calls
 
-Route handlers do not answer CORS preflights. A browser on another origin must send a preflight before a JSON request, and Next.js answers it without CORS headers, so the browser blocks the call. Same-origin browser calls and non-browser clients (scripts, mobile apps, other services) do not send preflights.
+For a JSON request to another origin, the browser first asks for permission with an `OPTIONS` request, the preflight. Next.js answers it, but without CORS headers the browser stops there and never sends the real request. So a website on another origin needs both settings: CORS headers, so that its browser sends the request, and `allowedOrigins`, so that the handlers accept it.
 
-If you need cross-origin browser calls, answer the preflights and add the CORS response headers in [`proxy.ts`](https://nextjs.org/docs/app/api-reference/file-conventions/proxy), and list the origin in `allowedOrigins` so that the origin check accepts it.
+Keep the list in one file, and import it in both places:
 
-Each entry of `allowedOrigins` must be an exact origin (scheme, host, and port if not the default, with no path or trailing slash). Wildcards are not supported. Invalid entries throw when `createRouteHandlers` runs.
+<Steps>
+<Step>
+
+#### List the origins once
+
+```ts title="src/lib/origins.ts"
+export const allowedOrigins = ["https://admin.example.com", "https://partner.com"];
+```
+
+</Step>
+<Step>
+
+#### Accept them in the route handlers
+
+```ts title="src/app/api/[[...path]]/route.ts"
+import { createRouteHandlers } from "next-safe-action/routes";
+import { allowedOrigins } from "@/lib/origins";
+import { router } from "@/lib/router";
+
+export const { POST, PUT, PATCH, DELETE } = createRouteHandlers(router, { allowedOrigins });
+```
+
+</Step>
+<Step>
+
+#### Send the CORS headers
+
+`Access-Control-Allow-Origin` can contain only one origin, so this adds one rule for each origin. `has` applies a rule only to requests from that origin:
+
+```ts title="next.config.ts"
+import type { NextConfig } from "next";
+import { allowedOrigins } from "./src/lib/origins";
+
+const nextConfig: NextConfig = {
+	async headers() {
+		return allowedOrigins.map((origin) => ({
+			source: "/api/:path*",
+			has: [{ type: "header", key: "origin", value: origin }],
+			headers: [
+				{ key: "Access-Control-Allow-Origin", value: origin },
+				{ key: "Access-Control-Allow-Methods", value: "POST, PUT, PATCH, DELETE" },
+				{ key: "Access-Control-Allow-Headers", value: "Content-Type, Authorization" },
+			],
+		}));
+	},
+};
+
+export default nextConfig;
+```
+
+</Step>
+</Steps>
+
+- `source` must cover the catch-all folder. It also matches the other routes under that path, so make it narrower if they must stay private to your app.
+- Add every other request header that the website sends, such as `x-api-key`, to `Access-Control-Allow-Headers`.
+- `next build` evaluates `headers()`. If the list comes from environment variables, set them at build time, and build again after a change.
+- If you already send CORS headers from [`proxy.ts`](https://nextjs.org/docs/app/api-reference/file-conventions/proxy#cors), keep them there and import the same list. Use one place only: browsers reject a response with two `Access-Control-Allow-Origin` values.
+
+#### Send cookies from another origin
+
+Browsers do not send cookies to another origin by default. Prefer a token in the `Authorization` header. If the website must use the session cookie of your app:
+
+1. Add `{ key: "Access-Control-Allow-Credentials", value: "true" }` to the headers above.
+2. Call the route with `fetch(url, { credentials: "include" })`.
+3. If the website is on another site (`partner.com` and `example.com`, but not two subdomains of `example.com`), set the cookie with `SameSite=None; Secure`. Some browsers block these third-party cookies anyway.
+
+Every origin in the list can then run actions as the signed-in user and read the results, so list only websites that you trust as much as your own.
+
+### Allow every website
+
+A public API that browsers call from websites that you do not know can accept every origin. Set `allowedOrigins` to the string `"*"`, not to a list:
+
+```ts title="src/app/api/[[...path]]/route.ts"
+export const { POST, PUT, PATCH, DELETE } = createRouteHandlers(router, { allowedOrigins: "*" });
+```
+
+The CORS headers no longer depend on the origin, so one rule is enough:
+
+```ts title="next.config.ts"
+async headers() {
+	return [
+		{
+			source: "/api/:path*",
+			headers: [
+				{ key: "Access-Control-Allow-Origin", value: "*" },
+				{ key: "Access-Control-Allow-Methods", value: "POST, PUT, PATCH, DELETE" },
+				{ key: "Access-Control-Allow-Headers", value: "Content-Type, Authorization" },
+			],
+		},
+	];
+},
+```
+
+With `"*"`, a request from another origin that carries cookies gets `403`. Browsers attach cookies on their own, so any website could otherwise run actions as your signed-in users, and a `POST` without a body does not even need a preflight. Tokens in the `Authorization` header are safe, because a page must add them itself. Your own app can still use cookies.
+
+<Callout type="warn">
+This protects cookies only. Do not use `"*"` for routes that trust the network, such as an internal API without authentication, or that use HTTP Basic authentication: a browser inside that network, or with saved credentials, can be used by any website.
+</Callout>
+
+### Local development
+
+The same rules apply to `next dev`. Calls from the app's own pages need no configuration.
+
+A separate frontend on another port, such as `http://localhost:3001`, is another origin. It needs both settings, so add it to the shared list in development only:
+
+```ts title="src/lib/origins.ts"
+export const allowedOrigins = [
+	"https://admin.example.com",
+	...(process.env.NODE_ENV === "development" ? ["http://localhost:3001"] : []),
+];
+```
+
+For a browser, `localhost` and `127.0.0.1` are different origins: open the page and call the routes with the same one.
+
+### Behind a reverse proxy
+
+If your proxy keeps the original `Host` header, or sends it as `X-Forwarded-Host`, there is nothing to configure. If it replaces `Host` and sends nothing else, the handlers cannot know your public origin, and requests from your own pages get `403`. Make the proxy send `X-Forwarded-Host`, or add your public origin to `allowedOrigins`. CORS headers are not needed, because for the browser the page and the routes have the same origin.
+
+It is good practice to make the proxy overwrite the `X-Forwarded-*` headers that clients send. The origin check does not depend on it: a page on another origin cannot add these headers without a preflight, unless your own CORS headers allow them.
+
+### Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| The browser console reports a CORS error, and the `POST` never reaches the server | The preflight response has no CORS headers for this origin | [Add the CORS headers](#cross-origin-browser-calls) |
+| The console reports that a header is not allowed | The header is missing in `Access-Control-Allow-Headers` | Add it there |
+| `403` `ORIGIN_NOT_ALLOWED` from another website | The origin is not in `allowedOrigins` | Add it |
+| `403` `ORIGIN_NOT_ALLOWED` from your own app, but only in production | The proxy changes `Host` | See [Behind a reverse proxy](#behind-a-reverse-proxy) |
+| `403` with a message about cookies | `allowedOrigins` is `"*"`, and the request carries cookies | Remove `credentials: "include"`, or list the origin |
+| It works with curl, but not in the browser | curl sends no `Origin` header and ignores CORS | Check the rows above |
 
 ## OpenAPI
 
@@ -681,8 +861,8 @@ Returns `{ POST, PUT, PATCH, DELETE }` for the route file.
 			default: "1048576 (1 MiB)",
 		},
 		allowedOrigins: {
-			description: "Other origins that the origin check accepts, in addition to the same origin. The handlers do not send CORS headers.",
-			type: "readonly string[]",
+			description: "Other origins that the origin check accepts, in addition to the same origin. '*' accepts every origin, but not with cookies. The handlers do not send CORS headers, see Origins and CORS.",
+			type: "readonly string[] | '*'",
 			default: "[]",
 		},
 		onError: {
