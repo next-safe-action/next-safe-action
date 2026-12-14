@@ -34,3 +34,6 @@ allowBuilds:
   esbuild: true
   msw: true
   sharp: true
+permissions:
+  tsdown:
+    skills: true

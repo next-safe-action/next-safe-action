@@ -136,6 +136,7 @@ Rules when updating dependencies:
 - If a version range cannot resolve because every matching version is younger than 24 hours, **lower the range** to the newest version that is at least 24 hours old (for example `^13.1.0` becomes `^13.0.0`). Do not add an exclude entry, and do not disable or lower `minimumReleaseAge`.
 - Prefer a slightly older, proven version over the newest release. Being one patch behind for a day is the intended trade-off.
 - Never pass `--ignore-scripts=false`, and never widen `allowBuilds` without an explicit request. Packages outside `allowBuilds` must not run install scripts.
+- `permissions` in `pnpm-workspace.yaml` lists the dependencies whose agent skills pnpm links into `.agents/skills` and `.claude/skills` (currently only `tsdown`; the links are git-ignored). Read a skill before approving it with `pnpm approve <pkg>`, and never use `pnpm approve --all`.
 - Keep every dependency resolved from the npm registry. Do not introduce git or direct tarball resolutions, `overrides`, or `patchedDependencies` as a workaround for a blocked version.
 - After a dependency update, run `pnpm audit` and confirm the update does not introduce new advisories.
 
