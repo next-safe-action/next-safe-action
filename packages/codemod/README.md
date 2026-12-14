@@ -13,6 +13,9 @@ Commit or stash your changes first, then run from the project root:
 npx @next-safe-action/codemod@latest v9 [paths...] [options]
 ```
 
+<!-- beta-only: remove this note before the stable v9 release -->
+> v9 is in beta. Until the stable release, use `@next-safe-action/codemod@beta`.
+
 `paths` are files or directories (default: the current directory). Pass a directory such as `src` and the `package.json` files outside it are not checked for `V9-04`: the report then has an `unknown` entry with the file `(not found)`. `node_modules`, `.git`, `.next`, and `.turbo` are always skipped. Inside a git repository, files ignored by `.gitignore` are skipped too, and a tracked `dist`, `build`, `out`, or `coverage` directory is scanned (it can be a route such as `src/app/out/page.tsx`). Outside git, those four directories are skipped. Symlinks are never followed: a path argument that is a symlink is listed under `skipped`.
 
 | Option | Description |

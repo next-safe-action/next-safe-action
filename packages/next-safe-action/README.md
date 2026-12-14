@@ -28,6 +28,9 @@ Check out the [v8 to v9 migration guide](https://next-safe-action.dev/docs/migra
 npx @next-safe-action/codemod@latest v9
 ```
 
+<!-- beta-only: remove this note before the stable v9 release -->
+> v9 is in beta. Until the stable release, install it with `npm i next-safe-action@beta` and run `npx @next-safe-action/codemod@beta v9`.
+
 ## Requirements
 
 - Next.js >= `15.1.0` (App Router)

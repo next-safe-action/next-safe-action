@@ -7,6 +7,11 @@ Version 9 is a cleanup release. It raises the minimum supported versions of Next
 
 For most apps, the upgrade is two commands: update the dependencies, then run the codemod. The codemod rewrites the removed APIs for you and reports everything it cannot change safely.
 
+{/* beta-only: remove this block before the stable v9 release */}
+<Callout type="warn" title="v9 is in beta">
+Version 9 is published on npm under the `beta` tag, and `latest` is still v8. Until the stable release, use `@beta` for every next-safe-action package in the commands on this page: `next-safe-action@beta` instead of `next-safe-action@9`, and `@beta` instead of `@latest` for the adapters and for `@next-safe-action/codemod`. Prereleases such as `9.0.0-beta.0` meet the `next-safe-action` >= 9.0.0 requirement below.
+</Callout>
+
 <Callout title="Using an AI coding agent?">
 Point your agent to the [For AI agents](#for-ai-agents) section. It is a deterministic checklist with detection commands, exact transformations, and done criteria for every change. The raw Markdown of this page is available at `https://next-safe-action.dev/docs/migrations/v8-to-v9.md`.
 </Callout>
