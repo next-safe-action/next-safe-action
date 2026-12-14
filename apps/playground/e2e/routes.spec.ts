@@ -49,7 +49,7 @@ test("browser fetch with cookies and Origin succeeds while foreign origins and G
 		headers: { origin: "https://evil.example" },
 	});
 	expect(foreign.status()).toBe(403);
-	expect(await foreign.json()).toEqual({ httpError: { code: "ORIGIN_NOT_ALLOWED", message: "Origin is not allowed" } });
+	expect(await foreign.json()).toMatchObject({ httpError: { code: "ORIGIN_NOT_ALLOWED" } });
 	expect((await page.request.get("/api/routes/counter")).status()).toBe(405);
 	const follow = await page.request.post("/api/routes/counter", { data: { amount: 1 } });
 	expect(await follow.json()).toEqual({ data: { count: 5 } });

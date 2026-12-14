@@ -157,8 +157,12 @@ export type Router<Prefix extends string = ""> = Readonly<{
 
 export type RouteHandlersOptions = {
 	maxBodyBytes?: number;
-	/** Other origins that the origin check accepts. The route handlers send no CORS headers. */
-	allowedOrigins?: readonly string[];
+	/**
+	 * Other origins that the origin check accepts, for example `["https://admin.example.com"]`. `"*"` accepts every
+	 * origin, but rejects requests from other origins that carry cookies. The route handlers send no CORS headers:
+	 * configure CORS in Next.js when pages on these origins call the routes.
+	 */
+	allowedOrigins?: readonly string[] | "*";
 	/** Receives the original error behind every sanitized 500 response. The response stays sanitized and is not delayed. */
 	onError?: (error: unknown, context: { request: Request }) => void | Promise<void>;
 };

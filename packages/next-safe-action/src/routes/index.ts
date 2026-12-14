@@ -75,16 +75,37 @@ function headerValue(request: Request, name: string) {
 // Same-origin detection follows Next.js Server Actions for the host (X-Forwarded-Host, then Host) and additionally
 // compares the scheme (X-Forwarded-Proto, then the request URL). Next.js builds `request.url` from the configured
 // hostname, not from the request, so its host is used only when no Host header reached the handler.
+// An https origin matches whatever scheme the server sees: behind a proxy that terminates TLS without
+// X-Forwarded-Proto, Next.js sets that header to "http" itself, and an https page is at least as trusted as an http one
+// on the same host. The opposite, an http origin calling an https app, never matches.
 function isSameOrigin(origin: string, request: Request): boolean {
-	const url = new URL(request.url);
-	const host = headerValue(request, "x-forwarded-host") ?? headerValue(request, "host") ?? url.host;
-	const scheme = headerValue(request, "x-forwarded-proto") ?? url.protocol.slice(0, -1);
 	try {
-		const expected = new URL(scheme + "://" + host).origin;
-		return expected !== "null" && new URL(origin).origin === expected;
+		const from = new URL(origin);
+		const url = new URL(request.url);
+		const host = headerValue(request, "x-forwarded-host") ?? headerValue(request, "host") ?? url.host;
+		const seen = headerValue(request, "x-forwarded-proto") ?? url.protocol.slice(0, -1);
+		const scheme = from.protocol === "https:" ? "https" : seen;
+		return from.origin !== "null" && new URL(scheme + "://" + host).origin === from.origin;
 	} catch {
 		return false;
 	}
+}
+function parseAllowedOrigin(entry: string): string {
+	let url: URL | undefined;
+	try {
+		url = new URL(entry);
+	} catch {
+		/* Reported below. */
+	}
+	// Credentials, a path, a query or a hash make `href` longer, and opaque origins serialize as "null".
+	if (!url || url.href !== url.origin + "/" || url.hostname.includes("*"))
+		throw new TypeError(
+			`Invalid allowed origin "${entry}": ` +
+				(entry === "*"
+					? 'to accept every origin, set allowedOrigins to "*" instead of a list'
+					: 'use an exact origin such as "https://app.example.com"')
+		);
+	return url.origin;
 }
 const validationErrorBrand = Symbol.for("next-safe-action.validation-error.v1");
 // Also matches errors thrown by a duplicate copy of the core package.
@@ -109,11 +130,10 @@ export function createRouteHandlers(router: Pick<Router, "routes">, options: Rou
 	);
 	const limit = options.maxBodyBytes ?? 1024 * 1024;
 	if (!Number.isSafeInteger(limit) || limit < 0) throw new TypeError("Invalid maxBodyBytes");
-	const origins = new Set(options.allowedOrigins ?? []);
-	for (const origin of origins) {
-		if (origin === "null" || new URL(origin).origin !== origin)
-			throw new TypeError("Allowed origins must be explicit origins");
-	}
+	const { allowedOrigins = [] } = options;
+	if (allowedOrigins !== "*" && !Array.isArray(allowedOrigins))
+		throw new TypeError('allowedOrigins must be a list of origins or "*"');
+	const origins = allowedOrigins === "*" ? "*" : new Set(allowedOrigins.map(parseAllowedOrigin));
 	if (options.onError !== undefined && typeof options.onError !== "function") throw new TypeError("Invalid onError");
 	const handler = async (request: Request, context: RouteContext): Promise<Response> => {
 		const headers = new Headers({ "Cache-Control": "no-store" });
@@ -136,9 +156,21 @@ export function createRouteHandlers(router: Pick<Router, "routes">, options: Rou
 		};
 		try {
 			const origin = request.headers.get("origin");
-			if (origin !== null) {
-				if (origin === "null" || (!origins.has(origin) && !isSameOrigin(origin, request)))
-					fail(403, "ORIGIN_NOT_ALLOWED", "Origin is not allowed");
+			if (origin !== null && !isSameOrigin(origin, request)) {
+				if (origins === "*") {
+					// Browsers attach cookies on their own, so accepting them from every origin would allow CSRF.
+					if (request.headers.has("cookie"))
+						fail(
+							403,
+							"ORIGIN_NOT_ALLOWED",
+							'Cookies are not accepted from other origins when allowedOrigins is "*". Send the request without cookies, or list the origin.'
+						);
+				} else if (!origins.has(origin))
+					fail(
+						403,
+						"ORIGIN_NOT_ALLOWED",
+						"Origin is not allowed. If this is your app, forward the X-Forwarded-Host header or add the origin to allowedOrigins."
+					);
 			}
 			// Next.js names the catch-all key after its folder, and a route has at most one catch-all, so the only
 			// array in params is the path whatever its name. Strings come from dynamic segments outside the catch-all.

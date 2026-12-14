@@ -201,3 +201,10 @@ test("prefixed routers chain, merge and reach the handlers and OpenAPI", () => {
 	createRouteHandlers(todos);
 	generateOpenApiDocument(todos, { info: { title: "t", version: "1" } });
 });
+
+test("allowedOrigins takes a list or the string *", () => {
+	createRouteHandlers(createRouter(), { allowedOrigins: ["https://app.example"] });
+	createRouteHandlers(createRouter(), { allowedOrigins: "*" });
+	// @ts-expect-error: a single origin must be in a list.
+	createRouteHandlers(createRouter(), { allowedOrigins: "https://app.example" });
+});

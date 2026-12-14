@@ -188,8 +188,62 @@ it("enforces origins and accepts listed ones without CORS headers", async () => 
 	);
 	expect(listed.status).toBe(400);
 	expect(listed.headers.get("access-control-allow-origin")).toBeNull();
-	expect(() => createRouteHandlers(router, { allowedOrigins: ["*"] })).toThrow();
 	expect(createRouteHandlers(router)).not.toHaveProperty("OPTIONS");
+});
+
+it("normalizes allowed origins and rejects entries that are not one exact origin", async () => {
+	const router = users();
+	for (const entry of [
+		"https://app.example",
+		"https://app.example/",
+		"https://app.example:443",
+		"HTTPS://App.Example",
+	]) {
+		const headers = { "content-type": "application/json", "origin": "https://app.example" };
+		expect((await call(router, "POST", undefined, "{}", headers, { allowedOrigins: [entry] })).status).toBe(200);
+	}
+	for (const entry of [
+		"app.example",
+		"localhost:3001",
+		"https://app.example/api",
+		"https://app.example/?a=1",
+		"https://user:pass@app.example",
+		"https://*.app.example",
+		"null",
+		"",
+	])
+		expect(() => createRouteHandlers(router, { allowedOrigins: [entry] })).toThrow(`Invalid allowed origin "${entry}"`);
+	expect(() => createRouteHandlers(router, { allowedOrigins: ["*"] })).toThrow('set allowedOrigins to "*"');
+	expect(() => createRouteHandlers(router, { allowedOrigins: "https://app.example" as "*" })).toThrow(
+		"allowedOrigins must be"
+	);
+});
+
+it('accepts every origin with allowedOrigins "*", but no cookies from other origins', async () => {
+	const run = vi.fn(async () => "ok");
+	const send = (headers: Record<string, string>) =>
+		call(
+			users({}, run),
+			"POST",
+			undefined,
+			"{}",
+			{ "content-type": "application/json", ...headers },
+			{ allowedOrigins: "*" }
+		);
+	expect((await send({ origin: "https://other.test", authorization: "Bearer token" })).status).toBe(200);
+	expect((await send({ origin: "null" })).status).toBe(200);
+	// The app itself and clients that are not browsers keep using cookies.
+	expect((await send({ origin: "https://app.test", cookie: "session=1" })).status).toBe(200);
+	expect((await send({ cookie: "session=1" })).status).toBe(200);
+	expect(run).toHaveBeenCalledTimes(4);
+	for (const origin of ["https://other.test", "null", "http://app.test"]) {
+		const denied = await send({ origin, cookie: "session=1" });
+		expect(denied.status).toBe(403);
+		expect(await denied.json()).toEqual({
+			httpError: { code: "ORIGIN_NOT_ALLOWED", message: expect.stringContaining("cookies") },
+		});
+	}
+	expect(run).toHaveBeenCalledTimes(4);
 });
 
 it("validates previous state once, applies transforms and defaults omitted state", async () => {
@@ -451,9 +505,12 @@ it("matches origins against forwarded scheme and host, falling back to the reque
 	await ok({ host: "internal:3000" }, { allowedOrigins: [origin] });
 	// Scheme must match: an http origin never counts as same-origin for an https deployment.
 	await denied({ "origin": "http://app.example", "host": "app.example", "x-forwarded-proto": "https" });
-	// Without a forwarded scheme, the request URL scheme applies.
-	await denied({ host: "app.example" });
+	// Behind a proxy that terminates TLS without X-Forwarded-Proto, Next.js sets that header to http. An https origin
+	// on the same host still matches, and an http origin matches only when the app is served over http.
+	await ok({ host: "app.example" });
+	await ok({ "host": "app.example:443", "x-forwarded-proto": "http" });
 	await ok({ origin: "http://app.example", host: "app.example" });
+	await denied({ host: "other.example" });
 	// X-Forwarded-Host takes precedence over Host when present.
 	await denied({ "host": "app.example", "x-forwarded-host": "internal", "x-forwarded-proto": "https" });
 	await denied({ "host": "app.example:8443", "x-forwarded-proto": "https" });
@@ -462,7 +519,7 @@ it("matches origins against forwarded scheme and host, falling back to the reque
 	await ok({ origin: "http://localhost:3000" });
 	await denied({ origin: "http://localhost:3000", host: "app.example" });
 	await denied({ origin: "not a url", host: "app.example" });
-	expect(run).toHaveBeenCalledTimes(6);
+	expect(run).toHaveBeenCalledTimes(8);
 });
 
 it("applies concrete-path priority and lists only the matched template's methods", async () => {
