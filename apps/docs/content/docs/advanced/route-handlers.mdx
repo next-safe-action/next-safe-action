@@ -179,20 +179,122 @@ For a numeric id, coerce the string in the schema. In Zod 4, the input type of `
 
 ### Escape hatch: `mapInput`
 
-`mapInput` is optional. Use it when the automatic merge does not fit: to rename a parameter (`{todoId}` to `id`), to read the input from headers or the query string, or when a schema cannot accept strings. It receives the raw body (`unknown`), the typed `params`, and the `Request`, and must return the action input:
+`mapInput` is optional. Use it only when `{ ...body, ...params }` is not the input that the action expects. It receives the parsed body (`unknown`), the typed `params`, and the `Request`, and must return the action input:
 
 ```ts title="src/lib/router.ts"
-export const router = createRouter().patch(updateUser, "/users/{userId}", {
-	// With mapInput there is no automatic merge, so spread the body first and let the parameter win.
-	mapInput: ({ input, params, request }) => ({
-		...(input as object),
-		id: params.userId,
-		notify: new URL(request.url).searchParams.get("notify") === "true",
+// updateTodo takes { id: string; title: string }
+export const router = createRouter().patch(updateTodo, "/todos/{todoId}", {
+	// There is no automatic merge here: spread the body first, so the path parameter wins.
+	mapInput: ({ input, params }) => ({ ...(input as { title: string }), id: params.todoId }),
+});
+```
+
+`params` is typed from the path, so `params.todoId` exists here and a misspelled name is a type error. The return type is checked against the action's input type, and the path type check is skipped. The returned value still goes through the action's input validation, so the cast on `input` is only for TypeScript. `mapInput` can be async.
+
+#### When to use it
+
+**The parameter has another name than the input key.** If you control the URL, renaming the parameter to `{id}` is simpler, because then the merge is automatic.
+
+```ts
+// completeTodo takes { id: string }
+createRouter().post(completeTodo, "/todos/{todoId}/complete", {
+	mapInput: ({ params }) => ({ id: params.todoId }),
+});
+```
+
+**A value comes from the query string.** The automatic merge ignores query values.
+
+```ts
+// deleteTodo takes { id: string; force: boolean }
+createRouter().delete(deleteTodo, "/todos/{id}", {
+	mapInput: ({ params, request }) => ({
+		id: params.id,
+		force: new URL(request.url).searchParams.get("force") === "true",
 	}),
 });
 ```
 
-`params` is typed from the path, so `params.userId` exists here and a misspelled name is a type error. The return type is checked against the action's input type, and the path type check is skipped. The returned value still goes through the action's input validation. `mapInput` can be async.
+**A value comes from a header.** Here a missing header becomes an empty string, and the action's schema (`z.string().min(1)`) rejects it with a `400`.
+
+```ts
+// createOrder takes { sku: string; idempotencyKey: string }
+createRouter().post(createOrder, "/orders", {
+	mapInput: ({ input, request }) => ({
+		...(input as { sku: string }),
+		idempotencyKey: request.headers.get("idempotency-key") ?? "",
+	}),
+});
+```
+
+**The input is not an object.** A path parameter cannot merge into a number, a string, or an array.
+
+```ts
+// deleteItem takes a number. For "/items/abc" the schema rejects NaN with a 400.
+createRouter().delete(deleteItem, "/items/{id}", {
+	mapInput: ({ params }) => Number(params.id),
+});
+```
+
+**The input key accepts only some strings**, for example an enum. The cast is safe, because the action's schema checks the value afterwards.
+
+```ts
+// setStatus takes { id: string; status: "open" | "done" }
+createRouter().put(setStatus, "/todos/{id}/status/{status}", {
+	mapInput: ({ params }) => ({ id: params.id, status: params.status as "open" | "done" }),
+});
+```
+
+**The HTTP body has another shape than the input**, for example when the HTTP contract is flat and the action input is nested, or when an external service defines the payload.
+
+```ts
+// updateProfile takes { userId: string; profile: { firstName: string } }
+createRouter().patch(updateProfile, "/users/{userId}", {
+	mapInput: ({ input, params }) => ({
+		userId: params.userId,
+		profile: input as { firstName: string },
+	}),
+});
+```
+
+**The action does not use the parameter.**
+
+```ts
+// ping has no input
+createRouter().post(ping, "/{version}/ping", { mapInput: () => undefined });
+```
+
+#### When not to use it
+
+| You need | Use instead |
+| --- | --- |
+| A parameter with the same name as an input key that accepts a string | Nothing: the merge is automatic |
+| A numeric parameter | `z.coerce.number()` in the input schema |
+| Defaults or transforms | The input schema, for example `.default()` and `.transform()` |
+| Authentication or authorization | [Middleware](#authentication-belongs-in-middleware) |
+| A database lookup | Middleware or the action itself |
+
+#### Pitfalls
+
+- **`mapInput` runs before every middleware**, so also for callers that are not authenticated. See [Authentication belongs in middleware](#authentication-belongs-in-middleware).
+- **The body is dropped unless you return it.** Nothing warns you when all the input keys are optional.
+- **The order of the spread matters.** With `{ id: params.todoId, ...body }`, a client can send its own `id` in the body and override the one in the URL. Always put `params` last.
+- **An exception becomes a `500`, not a `400`.** `input` is not validated yet, and it is `undefined` when the body is empty. Spreading `undefined` is safe, but reading a nested property is not. Let an incomplete value reach the schema instead of throwing:
+
+```ts
+// createContact takes { firstName: string } with a minimum length of 1
+createRouter().post(createContact, "/contacts", {
+	mapInput: ({ input }) => ({
+		// Without the optional chaining, the body {} throws here and returns 500 INTERNAL_ERROR.
+		firstName: (input as { name?: { first?: string } } | undefined)?.name?.first ?? "",
+	}),
+});
+```
+
+- **The request body is already consumed.** Use `input`: `request.json()` and the other body methods throw, which also returns a `500`.
+- **A type error can point at the wrong place.** When the returned value does not match the action input, TypeScript may report that the path has an invalid parameter, or that the function is not assignable to `undefined`. Check the return value first.
+- **OpenAPI cannot derive the request.** A documented route with `mapInput` needs both `requestBodySchema` and `parameters`, see [Schema conversion](#schema-conversion).
+
+### Unsupported actions
 
 Actions with bind argument schemas (`bindArgsSchemas`) and bound functions (`action.bind(...)`) cannot be routed: the router throws.
 
@@ -439,16 +541,13 @@ Generation throws a `TypeError` that names the operation when:
 - The `operationId` is duplicated, or is not an identifier (letters, digits, and underscores, with no leading digit).
 - Two schemas get the same component name (see [Components](#components)).
 
-For a `mapInput` route, describe the HTTP request yourself:
+For a `mapInput` route, describe the HTTP request yourself. This is the `updateProfile` route from [When to use it](#when-to-use-it), where the body is flat and the parameter is `{userId}`:
 
 ```ts
 openapi: {
-	operationId: "updateUser",
-	requestBodySchema: { type: "object", required: ["name"], properties: { name: { type: "string" } } },
-	parameters: [
-		{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } },
-		{ name: "notify", in: "query", schema: { type: "boolean" } },
-	],
+	operationId: "updateProfile",
+	requestBodySchema: { type: "object", required: ["firstName"], properties: { firstName: { type: "string" } } },
+	parameters: [{ name: "userId", in: "path", required: true, schema: { type: "string" } }],
 }
 ```
 
