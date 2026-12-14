@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - beta
     paths:
       - "packages/**"
       - "apps/playground/**"
@@ -46,7 +47,7 @@ jobs:
       - run: pnpm run test:pg
 
   check-changesets:
-    if: github.head_ref != 'changeset-release/main'
+    if: github.head_ref != 'changeset-release/main' && github.head_ref != 'changeset-release/beta'
     runs-on: ubuntu-latest
     steps:
       - name: Harden runner
@@ -63,5 +64,7 @@ jobs:
           node-version-file: ".node-version"
           cache: "pnpm"
       - run: pnpm install --frozen-lockfile
-      - run: git fetch origin main --depth=1
-      - run: pnpm exec changeset status --since=origin/main
+      - name: Check changesets against the base branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: pnpm exec changeset status --since="origin/$BASE_REF"

@@ -142,7 +142,9 @@ Rules when updating dependencies:
 
 ## Changesets
 
-PRs targeting `main` that touch package files should include a changeset. CI checks for this via `changeset status --since=origin/main`.
+PRs targeting `main` or `beta` that touch package files should include a changeset. CI checks for this via `changeset status` against the PR's base branch.
+
+Stable releases are published from `main`, and prereleases from the long-lived `beta` branch, which uses Changesets pre mode (npm tag `beta`). Both use `.github/workflows/release.yml`, because npm trusted publishing is bound to that file name. Its `Check the release channel` step skips the release on `beta` when `.changeset/pre.json` is not in `pre` mode, and fails on `main` when it is. The full cycle, including the steps before a stable release, is in the "Beta releases" section of `CONTRIBUTING.md`. Docs notes that apply only during a beta carry a `beta-only` comment.
 
 ## Keeping This File Up to Date
 

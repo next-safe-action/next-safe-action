@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - beta
 
 permissions:
   contents: read
@@ -35,6 +36,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      # `beta` publishes prereleases only, and `main` publishes stable releases only. Without this
+      # check, a push to `beta` outside of pre mode would prepare a stable release, and a merge of
+      # `beta` into `main` without `changeset pre exit` would publish prereleases from `main`.
+      - name: Check the release channel
+        id: channel
+        run: |
+          mode=none
+          if [ -f .changeset/pre.json ]; then
+            mode="$(jq -r '.mode' .changeset/pre.json)"
+          fi
+          release=true
+          if [ "$GITHUB_REF_NAME" = "main" ] && [ "$mode" = "pre" ]; then
+            echo "::error::main is in changesets pre mode. Run 'pnpm exec changeset pre exit' on beta before merging it."
+            exit 1
+          fi
+          if [ "$GITHUB_REF_NAME" != "main" ] && [ "$mode" != "pre" ]; then
+            echo "::notice::$GITHUB_REF_NAME is not in changesets pre mode (mode: $mode), nothing to release."
+            release=false
+          fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -47,6 +68,7 @@ jobs:
       - run: pnpm run lint:lib
       - run: pnpm run test:lib
       - name: Create Release Pull Request or Publish
+        if: steps.channel.outputs.release == 'true'
         uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           version-script: pnpm run version-packages
