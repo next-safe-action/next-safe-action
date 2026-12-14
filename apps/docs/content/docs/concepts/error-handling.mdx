@@ -23,7 +23,7 @@ result.validationErrors;
 
 Validation errors are produced in two ways:
 
-1. **Automatically**: when Standard Schema validation fails on input or bind args
+1. **Automatically**: when Standard Schema validation fails on the main input. Invalid [bind args](/docs/advanced/bind-arguments) produce a server error instead
 2. **Manually**: when you call `returnValidationErrors()` in your server code (e.g., "email already taken")
 
 ```ts

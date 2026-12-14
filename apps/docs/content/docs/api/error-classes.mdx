@@ -71,7 +71,7 @@ const actionClient = createSafeActionClient({
 
 ## `ActionBindArgsValidationError`
 
-Thrown internally when bind argument validation fails. This error is caught by the action builder and the validation errors are returned in the result.
+Thrown internally when bind argument validation fails. The action builder catches it and passes it to `handleServerError`, so the client receives the handler's return value as `serverError`, not as `validationErrors`.
 
 ```ts
 class ActionBindArgsValidationError extends Error {
@@ -82,7 +82,7 @@ class ActionBindArgsValidationError extends Error {
 <TypeTable
 	type={{
 		validationErrors: {
-			description: "Array of validation errors, one entry per bind argument schema. Each entry is undefined if that argument passed validation.",
+			description: "Array of validation errors, one entry per bind argument schema. An entry is an empty object {} if that argument passed validation.",
 			type: "unknown[]",
 		},
 		message: {
@@ -92,9 +92,16 @@ class ActionBindArgsValidationError extends Error {
 	}}
 />
 
-<Callout type="warn">
-This error is handled internally by the action builder. You typically don't need to catch it yourself unless you're building custom error handling in `handleServerError`.
-</Callout>
+```ts
+const actionClient = createSafeActionClient({
+	handleServerError(e) {
+		if (e instanceof ActionBindArgsValidationError) {
+			console.error("Invalid bind args:", e.validationErrors);
+		}
+		return DEFAULT_SERVER_ERROR_MESSAGE;
+	},
+});
+```
 
 ---
 
