@@ -51,9 +51,11 @@ export type MapInput<Action extends RouteAction, Path extends string> = (args: {
 }) => ActionInput<Action> | Promise<ActionInput<Action>>;
 
 // Error messages for path parameters that cannot be merged into the action input. They become the expected type of
-// the path argument, so TypeScript shows them right on the path.
+// the path argument, so TypeScript shows them right on the path. Object inputs are matched with `object` and not with
+// `Record<string, unknown>`, because interfaces have no implicit index signature. An action without input is `never`
+// here, which would pass every check below.
 type ParamErrors<Input, Names extends string> = [Exclude<Input, undefined>] extends [infer Obj]
-	? [Obj] extends [Record<string, unknown>]
+	? IsObjectInput<Obj> extends true
 		? Exclude<Names, keyof Obj> extends infer Missing extends string
 			? [Missing] extends [never]
 				? { [K in Names]: string extends Obj[K & keyof Obj] ? never : K }[Names] extends infer Strict extends string
@@ -65,6 +67,14 @@ type ParamErrors<Input, Names extends string> = [Exclude<Input, undefined>] exte
 			: never
 		: "Path parameters need an object input; use mapInput"
 	: never;
+// `0 extends 1 & Obj` is true only for `any`: an untyped input cannot be checked, so it is accepted.
+type IsObjectInput<Obj> = 0 extends 1 & Obj
+	? true
+	: [Obj] extends [never] | [readonly unknown[]]
+		? false
+		: [Obj] extends [object]
+			? true
+			: false;
 /** The type of the path argument: the path itself when its `{param}` segments merge into the input, otherwise an error. */
 export type CheckPath<Action extends RouteAction, Path extends string, FullPath extends string> = [
 	PathParamNames<FullPath>,

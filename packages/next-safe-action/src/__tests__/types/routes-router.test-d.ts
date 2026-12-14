@@ -2,7 +2,7 @@ import { expectTypeOf, test } from "vitest";
 import { z } from "zod";
 import { createSafeActionClient } from "../../index";
 import { createRouteHandlers, createRouter, generateOpenApiDocument, HttpStatus, mergeRouters } from "../../routes";
-import type { ErrorStatus, Router, RouteOpenApi, SuccessStatus } from "../../routes";
+import type { CheckPath, ErrorStatus, Router, RouteOpenApi, SuccessStatus } from "../../routes";
 
 const client = createSafeActionClient({ handleServerError: () => ({ code: "ERROR" as const }) });
 const update = client.inputSchema(z.object({ id: z.string(), title: z.string() })).action(async () => "ok");
@@ -35,6 +35,37 @@ test("path parameters merge into the input without config", () => {
 	createRouter().delete(primitive, "/todos/{id}");
 	// @ts-expect-error: an action without input cannot receive path parameters.
 	createRouter().delete(noInput, "/todos/{id}");
+});
+
+test("inputs typed with an interface receive path parameters like type aliases", () => {
+	interface TodoInput {
+		id: string;
+		title: string;
+	}
+	const schema: z.ZodType<TodoInput, TodoInput> = z.object({ id: z.string(), title: z.string() });
+	const action = client.inputSchema(schema).action(async () => "ok");
+	createRouter().put(action, "/todos/{id}");
+	// @ts-expect-error: the parameter is not a key of the action input.
+	createRouter().put(action, "/todos/{todoId}");
+});
+
+test("an untyped input accepts path parameters", () => {
+	const action = client.inputSchema(z.any()).action(async () => "ok");
+	createRouter().put(action, "/todos/{id}");
+});
+
+test("path errors name the actual problem", () => {
+	const list = client.inputSchema(z.array(z.string())).action(async () => "ok");
+	type NeedsObject = "Path parameters need an object input; use mapInput";
+	expectTypeOf<CheckPath<typeof noInput, "/{id}", "/{id}">>().toEqualTypeOf<NeedsObject>();
+	expectTypeOf<CheckPath<typeof primitive, "/{id}", "/{id}">>().toEqualTypeOf<NeedsObject>();
+	expectTypeOf<CheckPath<typeof list, "/{length}", "/{length}">>().toEqualTypeOf<NeedsObject>();
+	expectTypeOf<
+		CheckPath<typeof update, "/{todoId}", "/{todoId}">
+	>().toEqualTypeOf<"Path parameter {todoId} is not a key of the action input; rename it or use mapInput">();
+	expectTypeOf<
+		CheckPath<typeof numericId, "/{id}", "/{id}">
+	>().toEqualTypeOf<"Path parameter {id} must accept a string (for example z.coerce.number()); or use mapInput">();
 });
 
 test("mapInput is the escape hatch for parameters that do not merge", () => {
