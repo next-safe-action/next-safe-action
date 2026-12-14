@@ -330,7 +330,7 @@ The request body is an envelope with only `input` and `prevResult` keys:
 | Success | `200`, or `successStatus` | `{ data }`, or `{}` for a void action or a middleware that did not call `next()` |
 | Input validation failure (returned or thrown) | `400` | `{ validationErrors }` |
 | Server error returned by the action | `500`, or `serverErrorStatus(serverError)` | `{ serverError }` |
-| `redirect()` | `303` | Empty, with a `Location` header |
+| `redirect()` | `303` | Empty, with a `Location` header (non-ASCII characters are percent-encoded) |
 | `unauthorized()`, `forbidden()`, `notFound()` | `401`, `403`, `404` | `{ httpError }` |
 | Route handler failure | `4xx` or `500` | `{ httpError: { code, message } }` |
 
@@ -362,6 +362,10 @@ createRouter().post(reserveUsername, "/usernames", {
 ```
 
 `successStatus` must be a `2xx` status that allows a body, so `204` and `205` are rejected.
+
+<Callout type="warn">
+Do not set [`throwServerError: true`](/docs/api/safe-action-client#actioncallbacks-action-callbacks) on an action that you expose. The action then throws the server error instead of returning it, so `serverErrorStatus` does not run, and the client gets a generic `500 INTERNAL_ERROR` without `serverError`. `throwValidationErrors` has no such effect: thrown validation errors still become `400`.
+</Callout>
 
 ### Status types and `HttpStatus`
 

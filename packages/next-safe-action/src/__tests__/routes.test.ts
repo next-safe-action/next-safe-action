@@ -359,6 +359,41 @@ it("sanitizes callbacks and serialization errors, converts navigation and rethro
 	}
 });
 
+it("percent-encodes non-ASCII characters in redirect locations and keeps the rest unchanged", async () => {
+	for (const [destination, location] of [
+		["/città/日本?q=è#é", "/citt%C3%A0/%E6%97%A5%E6%9C%AC?q=%C3%A8#%C3%A9"],
+		["/😀", "/%F0%9F%98%80"],
+		["/a%20b/%E6%97%A5?x=1&y=a;b", "/a%20b/%E6%97%A5?x=1&y=a;b"],
+		["https://example.com/è", "https://example.com/%C3%A8"],
+	] as const) {
+		const response = await call(
+			users({}, async () => {
+				throw Object.assign(new Error(), { digest: `NEXT_REDIRECT;replace;${destination};307;` });
+			})
+		);
+		expect(response.status).toBe(303);
+		expect(response.headers.get("location")).toBe(location);
+	}
+});
+
+it("reports errors thrown by throwServerError as internal errors, without calling serverErrorStatus", async () => {
+	const serverErrorStatus = vi.fn(() => 409 as const);
+	const onError = vi.fn();
+	const action = client.action(async () => returnServerError("TAKEN"), { throwServerError: true });
+	const response = await call(
+		createRouter().post(action, "/users", { serverErrorStatus }),
+		"POST",
+		undefined,
+		"{}",
+		undefined,
+		{ onError }
+	);
+	expect(response.status).toBe(500);
+	expect(await response.json()).toEqual({ httpError: { code: "INTERNAL_ERROR", message: "Internal server error" } });
+	expect(serverErrorStatus).not.toHaveBeenCalled();
+	expect(onError.mock.calls[0]![0]).toBe("TAKEN");
+});
+
 it("supports the root and any catch-all folder name and protects protocol headers", async () => {
 	const router = createRouter().post(echo(), "/", {
 		headers: {

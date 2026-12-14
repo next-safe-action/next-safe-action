@@ -238,7 +238,8 @@ export function createRouteHandlers(router: Pick<Router, "routes">, options: Rou
 			if (signal?.kind === "other") throw caught;
 			if (signal?.kind === "redirect") {
 				try {
-					headers.set("Location", signal.destination);
+					// Header values are limited to Latin-1. Only non-ASCII characters are encoded, so escapes stay intact.
+					headers.set("Location", signal.destination.replace(/[\u0080-\uffff]+/g, encodeURIComponent));
 					return new Response(null, { status: 303, headers });
 				} catch (invalid) {
 					return internalError(invalid);
