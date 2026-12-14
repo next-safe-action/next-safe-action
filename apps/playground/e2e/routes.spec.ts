@@ -75,6 +75,11 @@ test("the OpenAPI route documents every registered operation", async ({ request 
 			"updateTodo",
 		].toSorted()
 	);
+	expect(document.components.securitySchemes).toEqual({
+		apiKey: { type: "apiKey", in: "header", name: "x-api-key" },
+	});
+	expect(document.paths["/reports"].post.security).toEqual([{ apiKey: [] }]);
+	expect(document.paths["/counter"].post).not.toHaveProperty("security");
 	expect((await request.get("/api/docs")).headers()["content-type"]).toContain("text/html");
 });
 

@@ -1,16 +1,30 @@
 import { isParameter } from "./router";
-import type { JsonSchema, OpenApiErrors, OpenApiParameter, Router, Schema } from "./types";
+import type {
+	JsonSchema,
+	OpenApiErrors,
+	OpenApiParameter,
+	OpenApiSecurityRequirement,
+	OpenApiSecurityScheme,
+	Router,
+	Schema,
+} from "./types";
 
 /** `serverErrorSchema` and `validationErrorsSchema` are the defaults for every route; a route's `openapi` overrides them. */
 export type OpenApiDocumentOptions = OpenApiErrors & {
 	info: { title: string; version: string; description?: string };
 	servers?: { url: string; description?: string }[];
+	/** Authentication methods by name, for `security` to refer to. They document the API and do not protect it. */
+	securitySchemes?: Record<string, OpenApiSecurityScheme>;
+	/** Default security requirements of every route. A route's `openapi.security` replaces them. */
+	security?: readonly OpenApiSecurityRequirement[];
 };
 const locations: readonly OpenApiParameter["in"][] = ["path", "query", "header", "cookie"];
 // Keywords whose values are instance data, not subschemas.
 const dataKeywords = new Set(["const", "default", "enum", "example", "examples"]);
 // Keywords whose values are maps of arbitrary names to subschemas.
 const schemaMaps = new Set(["properties", "patternProperties", "$defs", "definitions", "dependentSchemas"]);
+// OpenAPI tells tools to ignore header parameters with these names.
+const ignoredHeaders = new Set(["accept", "authorization", "content-type"]);
 const componentKey = /[^A-Za-z0-9._-]/g;
 function unescapePointer(token: string): string {
 	try {
@@ -32,6 +46,16 @@ export function generateOpenApiDocument(router: Pick<Router, "routes">, options:
 	const schemas: Record<string, JsonSchema> = {};
 	const paths: Record<string, Record<string, unknown>> = {};
 	const operationIds = new Set<string>();
+	const { securitySchemes = {} } = options;
+	for (const name of Object.keys(securitySchemes))
+		if (!/^[A-Za-z0-9._-]+$/.test(name))
+			throw new TypeError(`Invalid security scheme name "${name}": use letters, digits, dots, dashes and underscores`);
+	function checkSecurity(label: string, requirements: readonly OpenApiSecurityRequirement[] = []) {
+		for (const name of requirements.flatMap((requirement) => Object.keys(requirement)))
+			if (!Object.hasOwn(securitySchemes, name))
+				throw new TypeError(`${label}: unknown security scheme "${name}"; add it to securitySchemes`);
+	}
+	checkSecurity("security", options.security);
 	function add(name: string, schema: JsonSchema) {
 		if (Object.hasOwn(schemas, name)) throw new TypeError(name + ": duplicate schema component");
 		schemas[name] = schema;
@@ -123,6 +147,7 @@ export function generateOpenApiDocument(router: Pick<Router, "routes">, options:
 		if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(id) || operationIds.has(id))
 			throw new TypeError("Invalid or duplicate operationId: " + id);
 		operationIds.add(id);
+		checkSecurity(id, config.security);
 		if (definition.dynamicInputSchema && config.requestBodySchema === undefined)
 			throw new TypeError(id + ": dynamic input schemas cannot be documented");
 		if (route.config.mapInput && (config.requestBodySchema === undefined || config.parameters === undefined))
@@ -187,6 +212,12 @@ export function generateOpenApiDocument(router: Pick<Router, "routes">, options:
 				throw new TypeError(id + ": invalid parameter object");
 			if (parameter.schema === undefined)
 				throw new TypeError(id + ": parameter " + parameter.name + " requires schema");
+			const lowerName = parameter.name.toLowerCase();
+			if (parameter.in === "header" && ignoredHeaders.has(lowerName))
+				throw new TypeError(
+					`${id}: OpenAPI ignores the header parameter ${parameter.name}; ` +
+						(lowerName === "authorization" ? "use security and securitySchemes instead" : "remove it")
+				);
 			const key = parameter.in + ":" + parameter.name;
 			if (seen.has(key)) throw new TypeError(id + ": duplicate parameter " + parameter.name);
 			seen.add(key);
@@ -226,6 +257,7 @@ export function generateOpenApiDocument(router: Pick<Router, "routes">, options:
 			...(config.summary ? { summary: config.summary } : {}),
 			...(config.description ? { description: config.description } : {}),
 			...(config.tags ? { tags: config.tags } : {}),
+			...(config.security ? { security: config.security } : {}),
 			parameters,
 			responses,
 			...(request !== undefined
@@ -242,7 +274,8 @@ export function generateOpenApiDocument(router: Pick<Router, "routes">, options:
 		openapi: "3.1.1",
 		info: options.info,
 		...(options.servers ? { servers: options.servers } : {}),
+		...(options.security ? { security: options.security } : {}),
 		paths,
-		components: { schemas },
+		components: { schemas, ...(options.securitySchemes ? { securitySchemes } : {}) },
 	};
 }

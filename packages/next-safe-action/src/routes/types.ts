@@ -17,6 +17,28 @@ export type OpenApiParameter = {
 	schema: JsonSchema;
 	deprecated?: boolean;
 };
+type OAuthFlow = { refreshUrl?: string; scopes: Record<string, string> };
+/** How clients authenticate. It documents the API only: your middleware must check the credentials. */
+export type OpenApiSecurityScheme = { description?: string } & (
+	| { type: "http"; scheme: string; bearerFormat?: string }
+	| { type: "apiKey"; in: "header" | "query" | "cookie"; name: string }
+	| {
+			type: "oauth2";
+			flows: {
+				implicit?: OAuthFlow & { authorizationUrl: string };
+				password?: OAuthFlow & { tokenUrl: string };
+				clientCredentials?: OAuthFlow & { tokenUrl: string };
+				authorizationCode?: OAuthFlow & { authorizationUrl: string; tokenUrl: string };
+			};
+	  }
+	| { type: "openIdConnect"; openIdConnectUrl: string }
+	| { type: "mutualTLS" }
+);
+/**
+ * Scheme names, each with its required scopes (an empty list for schemes without scopes). A request must satisfy every
+ * scheme in the object. In a list of requirements, one is enough, and `{}` makes authentication optional.
+ */
+export type OpenApiSecurityRequirement = Record<string, readonly string[]>;
 export type RouteOpenApi<Status extends ErrorStatus = ErrorStatus> = OpenApiErrors & {
 	operationId: string;
 	summary?: string;
@@ -27,7 +49,10 @@ export type RouteOpenApi<Status extends ErrorStatus = ErrorStatus> = OpenApiErro
 	requestBodyRequired?: boolean;
 	outputSchema?: JsonSchema;
 	prevResultSchema?: JsonSchema;
+	/** Use `security` for the `Authorization` header: OpenAPI ignores a header parameter with that name. */
 	parameters?: OpenApiParameter[];
+	/** Replaces the document's `security` for this route. An empty list marks the route as public. */
+	security?: readonly OpenApiSecurityRequirement[];
 	/**
 	 * Every status that `serverErrorStatus` can return, including `500` if it can. Required with `serverErrorStatus`.
 	 * On a route, the mapper may only return the statuses listed here.

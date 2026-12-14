@@ -432,3 +432,57 @@ it("lets parameter overrides win and rejects inputs whose properties cannot hold
 		"path parameters must be input properties"
 	);
 });
+
+it("documents security schemes, a default requirement and route overrides", () => {
+	const a = client.outputSchema(z.string()).action(async () => "ok");
+	const securitySchemes = {
+		bearer: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+		apiKey: { type: "apiKey", in: "header", name: "x-api-key" },
+	} as const;
+	const router = createRouter()
+		.post(a, "/items", { openapi: { operationId: "createItem" } })
+		.post(a, "/login", { openapi: { operationId: "login", security: [] } })
+		.post(a, "/reports", { openapi: { operationId: "createReport", security: [{ bearer: [] }, { apiKey: [] }, {}] } });
+	const document = generate(router, { securitySchemes, security: [{ bearer: [] }] });
+	expect(document.components.securitySchemes).toEqual(securitySchemes);
+	expect(document.security).toEqual([{ bearer: [] }]);
+	expect(document.paths["/items"]!.post).not.toHaveProperty("security");
+	expect(document.paths["/login"]!.post).toHaveProperty("security", []);
+	expect(document.paths["/reports"]!.post).toHaveProperty("security", [{ bearer: [] }, { apiKey: [] }, {}]);
+
+	const plain = generate(createRouter().post(a, "/items", { openapi }));
+	expect(plain).not.toHaveProperty("security");
+	expect(plain.components).not.toHaveProperty("securitySchemes");
+});
+
+it("rejects unknown security schemes and invalid scheme names", () => {
+	const a = client.outputSchema(z.string()).action(async () => "ok");
+	const bearer = { type: "http", scheme: "bearer" } as const;
+	const router = createRouter().post(a, "/items", {
+		openapi: { operationId: "createItem", security: [{ beerer: [] }] },
+	});
+	expect(() => generate(router, { securitySchemes: { bearer } })).toThrow(
+		'createItem: unknown security scheme "beerer"'
+	);
+	expect(() => generate(router)).toThrow('createItem: unknown security scheme "beerer"');
+	expect(() => generate(createRouter(), { security: [{ toString: [] }], securitySchemes: {} })).toThrow(
+		'security: unknown security scheme "toString"'
+	);
+	expect(() => generate(createRouter(), { securitySchemes: { "my scheme": bearer } })).toThrow(
+		'Invalid security scheme name "my scheme"'
+	);
+});
+
+it("rejects header parameters that OpenAPI ignores", () => {
+	const a = client.outputSchema(z.string()).action(async () => "ok");
+	const withHeader = (name: string) =>
+		generate(
+			createRouter().post(a, "/items", {
+				openapi: { operationId: "createItem", parameters: [{ name, in: "header", schema: { type: "string" } }] },
+			})
+		);
+	expect(() => withHeader("authorization")).toThrow("use security and securitySchemes");
+	expect(() => withHeader("Content-Type")).toThrow("createItem: OpenAPI ignores the header parameter Content-Type");
+	expect(() => withHeader("ACCEPT")).toThrow("OpenAPI ignores the header parameter ACCEPT");
+	expect(() => withHeader("x-api-key")).not.toThrow();
+});

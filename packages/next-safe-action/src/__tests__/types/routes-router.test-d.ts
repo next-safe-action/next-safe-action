@@ -200,6 +200,24 @@ test("prefixed routers chain, merge and reach the handlers and OpenAPI", () => {
 	api.post(update, "/todos/{id}");
 	createRouteHandlers(todos);
 	generateOpenApiDocument(todos, { info: { title: "t", version: "1" } });
+	generateOpenApiDocument(todos, {
+		info: { title: "t", version: "1" },
+		securitySchemes: {
+			bearer: { type: "http", scheme: "bearer" },
+			session: { type: "apiKey", in: "cookie", name: "session" },
+			oauth: {
+				type: "oauth2",
+				flows: { clientCredentials: { tokenUrl: "https://auth.example.com/token", scopes: { "items:write": "Edit" } } },
+			},
+			oidc: { type: "openIdConnect", openIdConnectUrl: "https://auth.example.com/.well-known/openid-configuration" },
+		},
+		security: [{ bearer: [] }, { oauth: ["items:write"] }, {}],
+	});
+	generateOpenApiDocument(todos, {
+		info: { title: "t", version: "1" },
+		// @ts-expect-error: an http scheme needs the name of its authentication scheme
+		securitySchemes: { bearer: { type: "http" } },
+	});
 });
 
 test("allowedOrigins takes a list or the string *", () => {

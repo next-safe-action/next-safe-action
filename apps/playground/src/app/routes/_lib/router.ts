@@ -39,8 +39,10 @@ export const router = mergeRouters(todosRouter, orgsRouter)
 		openapi: {
 			operationId: "createReport",
 			summary: "Create a report",
-			description: 'Requires the `x-api-key` header. Use "demo-key".',
+			description: 'Use the API key "demo-key".',
 			tags: ["reports"],
-			parameters: [{ name: "x-api-key", in: "header", required: true, schema: { type: "string" } }],
+			// Only this route needs authentication. The scheme is defined in the openapi.json route, and the middleware of
+			// the action checks the key.
+			security: [{ apiKey: [] }],
 		},
 	});
