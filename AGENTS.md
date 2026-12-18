@@ -20,22 +20,22 @@ next-safe-action is a TypeScript library for type-safe, validated Next.js Server
 
 | Category | Technology | Version |
 |---|---|---|
-| Language | TypeScript (native `tsgo` compiler, no JS API or tsserver) | ~7.0.2 |
+| Language | TypeScript (native `tsgo` compiler, no JS API or tsserver) | ~7.1.2 |
 | Runtime | Node.js | >=18.18 for the published packages; ^22.18.0, ^24.11.0 or >=26 for development (`.node-version`: 26) |
 | Package manager | pnpm (with catalogs) | 12.29.0 |
-| Framework | Next.js | ^16.5.1 |
+| Framework | Next.js | ^16.5.2 |
 | UI library | React | ^19.3.1 |
-| Monorepo orchestration | Turborepo | ^2.11.14 |
+| Monorepo orchestration | Turborepo | ^2.11.16 |
 | Bundler | tsdown (Rolldown + Oxc) | ^0.23.10 |
 | Test framework | Vitest | ^5.1.2 |
 | Browser test framework | Playwright (Chromium) | 1.66.0 |
-| Formatter | Oxfmt | ^0.82.0 |
-| Linter | Oxlint (type-aware, oxlint-tsgolint ^7.0.2009) | 1.97.0 |
+| Formatter | Oxfmt | ^0.83.0 |
+| Linter | Oxlint (type-aware, oxlint-tsgolint ^7.1.2000) | 1.98.0 |
 | Validation | Zod ^4.6.7, Yup ^1.7.1 (Standard Schema v1) | - |
 | CSS framework | Tailwind CSS v4 | ^4.3.5 |
 | Component library | shadcn/ui (Radix UI + CVA) | ^4.24.1 |
 | Docs framework | Fumadocs (core + UI / MDX) | ^16.20.5 / ^16.1.2 |
-| Forms | react-hook-form + @hookform/resolvers | ^7.93.0 / ^7.0.16 |
+| Forms | react-hook-form + @hookform/resolvers | ^7.93.0 / ^7.0.21 |
 | Data fetching | TanStack Query (React Query) | ^5.108.7 |
 | Versioning | Changesets (CLI, `changesets/action` v2 in the release workflow) | ^3.2.0 |
 
@@ -69,7 +69,7 @@ All commands run from the repository root unless noted.
 
 - **Formatter**: Oxfmt, tabs (tabWidth 2), printWidth 120, semicolons, double quotes, trailing commas (es5), import sorting, Tailwind CSS class sorting. Config in `.oxfmtrc.json`.
 - **Linter**: Oxlint with type-aware checking via `oxlint-tsgolint`. Shared base config in `.oxlintrc.base.json`, package overrides in per-package `.oxlintrc.json`. Plugins: oxc, eslint, unicorn, typescript, react, react-perf (library packages), plus nextjs (app packages). The React Compiler rule `react/refs` is on in the core package; the few intentional render-time ref reads in the hooks (see the hook architecture notes below) carry line-level `oxlint-disable` comments with a reason, so any new render-time ref access fails lint. The playground only exempts its shadcn-generated files and two request-time Server Components.
-- **TypeScript**: strict mode with `noUncheckedIndexedAccess`. Library lint runs `tsc --noEmit && oxlint --type-aware .`. The catalog pins TypeScript with a tilde (`~7.0.2`) because tsdown's dts generator (`rolldown-plugin-dts`, peer `~7.0.0 || ~7.1.0-0`) supports the native compiler one minor line at a time; move to `~7.1` once TypeScript 7.1 is stable, and only to a minor line that the plugin's peer range lists. The plugin (0.31) warns on every build that its next minor drops TypeScript 7.0, so hold back any tsdown update that needs that minor until 7.1 is stable.
+- **TypeScript**: strict mode with `noUncheckedIndexedAccess`. Library lint runs `tsc --noEmit && oxlint --type-aware .`. The catalog pins TypeScript with a tilde (`~7.1.2`) because tsdown's dts generator (`rolldown-plugin-dts`, peer `~7.0.0 || ~7.1.0-0`) supports the native compiler one minor line at a time; move to the next minor line only once the plugin's peer range lists it. Keep `oxlint-tsgolint` on the release line that matches the TypeScript minor (7.1.x for TypeScript 7.1).
 - Prefer explicit type imports/exports (enforced by Oxlint).
 - **CSS**: Tailwind v4 with CSS-first configuration (no tailwind.config file), PostCSS via `@tailwindcss/postcss`.
 - **Punctuation**: Never use em dashes. Use commas, colons, or other appropriate punctuation instead.
@@ -125,9 +125,9 @@ The source lives in `packages/next-safe-action/src/routes/` (`index.ts`, `router
 
 ## Dependency Policy
 
-**Never add entries to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`. This key must stay absent from the file.**
+**Never add entries to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` without the maintainer's explicit approval. Outside an approved, expiring entry, this key must stay absent from the file.**
 
-pnpm 12 applies a default `minimumReleaseAge` of 1440 minutes (24 hours), so a freshly published version cannot be installed until it has been on the registry for a full day. This is the repository's main defense against a compromised release: most malicious npm publishes are detected and unpublished within hours. `minimumReleaseAgeExclude` opts specific versions out of that cooldown and defeats the protection, which is why it is banned here, with no exceptions and no "just this once" entries.
+`pnpm-workspace.yaml` sets `minimumReleaseAge: 1440` (24 hours), so a freshly published version cannot be installed until it has been on the registry for a full day. The setting is explicit on purpose: pnpm 12's built-in 1440-minute default is non-strict, and `pnpm update` resolved versions younger than the cooldown under it. Set explicitly, it is strict: resolution fails instead of falling back, and `pnpm install` rejects a lockfile that holds a version inside the cooldown. This is the repository's main defense against a compromised release: most malicious npm publishes are detected and unpublished within hours. `minimumReleaseAgeExclude` opts specific versions out of that cooldown and defeats the protection, which is why agents must never add it on their own, not even "just this once". Only the maintainer can approve an entry, and an approved entry lists exact versions only, carries a comment with the time it expires, and is removed as soon as those versions are 24 hours old.
 
 Rules when updating dependencies:
 

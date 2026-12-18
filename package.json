@@ -38,7 +38,7 @@
 		"oxfmt": "catalog:",
 		"oxlint": "catalog:",
 		"oxlint-tsgolint": "catalog:",
-		"turbo": "^2.11.14",
+		"turbo": "^2.11.16",
 		"typescript": "catalog:"
 	},
 	"devDependencies": {

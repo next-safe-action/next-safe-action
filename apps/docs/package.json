@@ -9,11 +9,11 @@
 		"lint": "tsc --noEmit && oxlint --type-aware ."
 	},
 	"dependencies": {
-		"fumadocs-core": "^16.20.5",
-		"fumadocs-mdx": "^16.1.2",
-		"fumadocs-ui": "^16.20.5",
-		"lucide-react": "^1.91.0",
-		"motion": "^15.0.2",
+		"fumadocs-core": "^16.20.6",
+		"fumadocs-mdx": "^16.1.4",
+		"fumadocs-ui": "^16.20.6",
+		"lucide-react": "^1.93.0",
+		"motion": "^15.0.3",
 		"next": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:"
