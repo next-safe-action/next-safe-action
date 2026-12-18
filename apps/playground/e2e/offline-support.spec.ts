@@ -106,7 +106,8 @@ test("reports the pending state while an online action is in flight", async ({ p
 	await openSource(page);
 	await page.route("**/offline-support", async (route) => {
 		if (route.request().method() !== "POST") {
-			return route.continue();
+			await route.continue();
+			return;
 		}
 
 		await delay(SLOW_RESPONSE_MS);
@@ -225,7 +226,8 @@ test("shows the online loading fallback while the destination streams", async ({
 			"next-router-prefetch" in request.headers() || "next-router-segment-prefetch" in request.headers();
 
 		if (request.method() !== "GET" || isPrefetch) {
-			return route.continue();
+			await route.continue();
+			return;
 		}
 
 		await delay(SLOW_RESPONSE_MS);
