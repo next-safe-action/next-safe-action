@@ -189,7 +189,7 @@ test("MiddlewareResult exposes result fields as independently optional", () => {
 	type MR = MiddlewareResult<string, { userId: string }>;
 	const mr = {} as MR;
 
-	// All three result fields are independently readable — no narrowing needed.
+	// All three result fields are independently readable, no narrowing needed.
 	expectTypeOf(mr.data).toEqualTypeOf<any>();
 	expectTypeOf(mr.serverError).toEqualTypeOf<string | undefined>();
 	expectTypeOf(mr.validationErrors).toEqualTypeOf<any>();
@@ -209,7 +209,6 @@ test("MiddlewareResult admits all result fields populated simultaneously", () =>
 		validationErrors: { name: { _errors: ["required"] } },
 		success: false,
 	};
-	void _flat;
 });
 
 test("MiddlewareResult<SE, A> and MiddlewareResult<SE, B> are mutually assignable (NextCtx is phantom)", () => {
@@ -218,5 +217,4 @@ test("MiddlewareResult<SE, A> and MiddlewareResult<SE, B> are mutually assignabl
 	const a = {} as A;
 	const b: B = a;
 	const _aFromB: A = b;
-	void _aFromB;
 });

@@ -9,12 +9,12 @@ export default async function Page(props: { params: Promise<{ slug: string[] }> 
 	const page = source.getPage(params.slug);
 	if (!page) notFound();
 
-	const MDXContent = page.data.body;
+	const { body: MDXContent, toc } = await page.data.load();
 	const markdownUrl = `${page.url}.md`;
 	const githubUrl = `https://github.com/next-safe-action/next-safe-action/blob/main/apps/docs/content/docs/${page.path}`;
 
 	return (
-		<DocsPage toc={page.data.toc} breadcrumb={{ enabled: true }} footer={{ enabled: true }}>
+		<DocsPage toc={toc} breadcrumb={{ enabled: true }} footer={{ enabled: true }}>
 			<div className="flex flex-row flex-wrap items-center justify-between gap-x-4 gap-y-2">
 				<DocsTitle>{page.data.title}</DocsTitle>
 				<div className="flex shrink-0 flex-row items-center gap-2">

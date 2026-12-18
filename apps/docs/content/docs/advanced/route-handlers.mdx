@@ -1,0 +1,981 @@
+---
+title: Route handlers
+description: Expose selected safe actions as JSON API endpoints and generate an OpenAPI 3.1 document for Swagger UI or other viewers.
+---
+
+next-safe-action can expose selected actions as JSON endpoints through a single Next.js catch-all Route Handler. The same validated action keeps working with the React hooks, and external clients (scripts, mobile apps, other services) can call it over HTTP. An optional entry point generates an OpenAPI 3.1 document from your schemas, so you can publish interactive API docs.
+
+<Callout title="Requirements">
+- next-safe-action >= 9.0.0
+- Next.js >= 15.1.0 (App Router)
+- Node.js >= 18.18
+- No extra package: route handlers are built into `next-safe-action`.
+</Callout>
+
+## Entry point
+
+Route handlers are part of the core package, so there is nothing else to install. Import them from the server-only `next-safe-action/routes` entry point: `createRouter()`, `mergeRouters()`, `createRouteHandlers()`, `generateOpenApiDocument()`, and the `HttpStatus` constants. OpenAPI generation is optional: it has no dependencies, and bundlers drop it from route handlers that do not use it.
+
+See [Entry point reference](#entry-point-reference) for the full list of exports.
+
+## Quick start
+
+<Steps>
+<Step>
+
+### Define an action
+
+Route actions are ordinary actions. Nothing on the client or the action marks them as HTTP endpoints:
+
+```ts title="src/app/actions.ts"
+"use server";
+
+import { z } from "zod";
+import { actionClient } from "@/lib/safe-action";
+
+export const createUser = actionClient
+	.inputSchema(z.object({ name: z.string().min(1) }))
+	.outputSchema(z.object({ id: z.string(), name: z.string() }))
+	.action(async ({ parsedInput }) => {
+		return { id: crypto.randomUUID(), name: parsedInput.name };
+	});
+```
+
+</Step>
+<Step>
+
+### Create a router
+
+The router maps actions to HTTP methods and paths. Put it in its own module, so the catch-all route and the [OpenAPI route](#2-serve-the-document) share it. Next.js rejects extra exports from a `route.ts` file, so the router cannot live there.
+
+```ts title="src/lib/router.ts"
+import { createRouter } from "next-safe-action/routes";
+import { createUser } from "@/app/actions";
+
+export const router = createRouter().post(createUser, "/users", { successStatus: 201 });
+```
+
+`createRouter()` returns an immutable router. `.post()`, `.put()`, `.patch()`, and `.delete()` each return a new router with one more route. Each method takes the action first, then the path, then an optional config. Every route is checked when it is added, so a bad path, a bad status, a duplicate route, or a value that is not a safe action throws when the module loads, not on the first request.
+
+</Step>
+<Step>
+
+### Create the catch-all route
+
+```ts title="src/app/api/[[...path]]/route.ts"
+import { createRouteHandlers } from "next-safe-action/routes";
+import { router } from "@/lib/router";
+
+export const { POST, PUT, PATCH, DELETE } = createRouteHandlers(router);
+```
+
+Route paths are relative to the catch-all folder, so `/users` is served at `/api/users`. Use an optional catch-all (`[[...path]]`) so that a route with path `/` can match the folder root. The folder can have any name, for example `[[...slug]]`: the handler reads the path from the only array in `params`.
+
+</Step>
+<Step>
+
+### Call it
+
+<Tabs items={["curl", "fetch"]}>
+<Tab value="curl">
+
+```sh
+curl -i -X POST http://localhost:3000/api/users \
+	-H "Content-Type: application/json" \
+	-d '{"name":"Ada"}'
+# HTTP/1.1 201 Created
+# {"data":{"id":"5f0c...","name":"Ada"}}
+```
+
+</Tab>
+<Tab value="fetch">
+
+```ts
+const response = await fetch("/api/users", {
+	method: "POST",
+	headers: { "Content-Type": "application/json" },
+	body: JSON.stringify({ name: "Ada" }),
+});
+
+const result = await response.json(); // { data: { id: "5f0c...", name: "Ada" } }
+```
+
+</Tab>
+</Tabs>
+
+The response body is the normal [action result](/docs/concepts/action-result). Invalid input returns `400` with `{ validationErrors }`.
+
+</Step>
+</Steps>
+
+Only the actions in the router are reachable over HTTP. There is no global registry, and defining an action never exposes it by itself. The same action keeps working as a Server Action, for example with `useAction`.
+
+<Callout title='"use server" files'>
+A `"use server"` file can export only async functions. If the router needs a value that the action also uses, such as a schema or an error message, put that value in a separate module and import it in both places.
+</Callout>
+
+## Paths and routing
+
+- A path starts with `/` and has no trailing slash. Use `/` for the catch-all root.
+- Parameters are complete segments with unique identifier names, for example `/users/{id}`. Wildcards, `%` escapes, `?`, `#`, `.`, and `..` segments are rejected.
+- Path parameters are merged into the action input automatically, see [Input and path parameters](#input-and-path-parameters). TypeScript checks each parameter against the action input.
+- A parameter value that is empty, `.`, `..`, or contains an encoded slash (`%2F`) does not match, so the request gets `404`.
+- Concrete segments win over parameters, and this happens before the method is selected. If `POST /users/me` and `DELETE /users/{id}` both exist, `DELETE /users/me` returns `405`: it does not fall through to `/users/{id}`.
+- Duplicate routes, and overlapping templates where neither is more concrete (`/a/{x}` and `/{y}/b`), throw when the route is added.
+- An unknown path returns `404`. A known path with a different method returns `405` with an `Allow` header.
+- Methods that the route file does not export, such as `GET`, are answered by Next.js with its own `405`, outside the route handlers' JSON format.
+- The catch-all folder can have any name. The handler uses the only array in `params` as the path, and ignores string values from dynamic folders outside the catch-all, such as `[version]` in `app/api/[version]/[[...path]]`. Those values do not reach the action. To give a version to the action, put it in a [router prefix](#subrouters) such as `/{version}` instead.
+
+## Subrouters
+
+Pass a `prefix` to `createRouter()` to group related routes, then combine the routers with `mergeRouters()`:
+
+```ts title="src/lib/router.ts"
+import { createRouter, mergeRouters } from "next-safe-action/routes";
+
+const todos = createRouter({ prefix: "/todos" })
+	.post(createTodo, "/") // POST /todos
+	.patch(updateTodo, "/{id}"); // PATCH /todos/{id}
+
+const orgs = createRouter({ prefix: "/orgs/{orgId}" }).post(invite, "/invite");
+
+export const router = mergeRouters(todos, orgs).post(ping, "/ping");
+```
+
+- The prefix follows the same rules as a path. A route path is joined to it, and the route `/` maps to the prefix itself.
+- A prefix can have parameters. They merge into the input together with the route parameters, so the action input needs an `orgId` key that accepts a string (or use [`mapInput`](#escape-hatch-mapinput)).
+- `mergeRouters()` returns a new router with no prefix. Routes keep their full paths and the argument order. A merged router is still a normal router, so you can add more routes to it or merge it again.
+- The duplicate and ambiguity checks apply across all merged routers. Two routers derived from the same base router both contain the base routes, so merging them throws.
+- Prefixes do not nest: `mergeRouters()` never adds a prefix. To share a segment such as `/v1`, include it in each prefix.
+
+## Input and path parameters
+
+Without `mapInput`, the action input is `{ ...body, ...params }`: the parsed JSON body (`{}` when the body is empty) plus every `{param}` value of the path, as strings. Query values are **not** added. A route without path parameters passes the parsed body as the input unchanged, and an empty body becomes `undefined`.
+
+```ts title="src/lib/router.ts"
+const updateUser = actionClient
+	.inputSchema(z.object({ id: z.string().uuid(), name: z.string().min(1) }))
+	.action(async ({ parsedInput }) => { /* ... */ });
+
+export const router = createRouter().patch(updateUser, "/users/{id}");
+```
+
+`PATCH /users/5f0c...` with the body `{"name":"Ada"}` calls `updateUser` with `{ name: "Ada", id: "5f0c..." }`.
+
+- **Path parameters win over the body.** If the body has an `id` key too, the URL value replaces it. Authorization in a proxy or in middleware usually looks at the URL, so the body must not be able to override it.
+- **The input schema validates the merged object.** An invalid parameter comes back as normal `validationErrors` with status `400`.
+- **The body must be a JSON object** when the path has parameters. An array, string, number, or `null` returns `400` with `{ httpError: { code: "INVALID_INPUT", message: "Path parameters require a JSON object body" } }`.
+- **Stateful actions** merge the parameters into the `input` field of the [envelope](#stateful-actions).
+
+### Type checking
+
+TypeScript checks every `{param}` of the path, including the parameters of a router prefix. Each one must be a key of the action input object, and that key must accept a `string`. Otherwise the path argument has a type error, for example `Path parameter {todoId} is not a key of the action input; rename it or use mapInput` or `Path parameter {id} must accept a string (for example z.coerce.number()); or use mapInput`. A path with parameters on an action with no input schema, or with an input that is not an object, is also an error (`Path parameters need an object input; use mapInput`).
+
+For a numeric id, coerce the string in the schema. In Zod 4, the input type of `z.coerce.number()` is `unknown`, so it accepts the string:
+
+```ts
+.inputSchema(z.object({ id: z.coerce.number().int().positive() }))
+```
+
+### Escape hatch: `mapInput`
+
+`mapInput` is optional. Use it only when `{ ...body, ...params }` is not the input that the action expects. It receives the parsed body (`unknown`), the typed `params`, and the `Request`, and must return the action input:
+
+```ts title="src/lib/router.ts"
+// updateTodo takes { id: string; title: string }
+export const router = createRouter().patch(updateTodo, "/todos/{todoId}", {
+	// There is no automatic merge here: spread the body first, so the path parameter wins.
+	mapInput: ({ input, params }) => ({ ...(input as { title: string }), id: params.todoId }),
+});
+```
+
+`params` is typed from the path, so `params.todoId` exists here and a misspelled name is a type error. The return type is checked against the action's input type, and the path type check is skipped. The returned value still goes through the action's input validation, so the cast on `input` is only for TypeScript. `mapInput` can be async.
+
+#### When to use it
+
+**The parameter has another name than the input key.** If you control the URL, renaming the parameter to `{id}` is simpler, because then the merge is automatic.
+
+```ts
+// completeTodo takes { id: string }
+createRouter().post(completeTodo, "/todos/{todoId}/complete", {
+	mapInput: ({ params }) => ({ id: params.todoId }),
+});
+```
+
+**A value comes from the query string.** The automatic merge ignores query values.
+
+```ts
+// deleteTodo takes { id: string; force: boolean }
+createRouter().delete(deleteTodo, "/todos/{id}", {
+	mapInput: ({ params, request }) => ({
+		id: params.id,
+		force: new URL(request.url).searchParams.get("force") === "true",
+	}),
+});
+```
+
+**A value comes from a header.** Here a missing header becomes an empty string, and the action's schema (`z.string().min(1)`) rejects it with a `400`.
+
+```ts
+// createOrder takes { sku: string; idempotencyKey: string }
+createRouter().post(createOrder, "/orders", {
+	mapInput: ({ input, request }) => ({
+		...(input as { sku: string }),
+		idempotencyKey: request.headers.get("idempotency-key") ?? "",
+	}),
+});
+```
+
+**The input is not an object.** A path parameter cannot merge into a number, a string, or an array.
+
+```ts
+// deleteItem takes a number. For "/items/abc" the schema rejects NaN with a 400.
+createRouter().delete(deleteItem, "/items/{id}", {
+	mapInput: ({ params }) => Number(params.id),
+});
+```
+
+**The input key accepts only some strings**, for example an enum. The cast is safe, because the action's schema checks the value afterwards.
+
+```ts
+// setStatus takes { id: string; status: "open" | "done" }
+createRouter().put(setStatus, "/todos/{id}/status/{status}", {
+	mapInput: ({ params }) => ({ id: params.id, status: params.status as "open" | "done" }),
+});
+```
+
+**The HTTP body has another shape than the input**, for example when the HTTP contract is flat and the action input is nested, or when an external service defines the payload.
+
+```ts
+// updateProfile takes { userId: string; profile: { firstName: string } }
+createRouter().patch(updateProfile, "/users/{userId}", {
+	mapInput: ({ input, params }) => ({
+		userId: params.userId,
+		profile: input as { firstName: string },
+	}),
+});
+```
+
+**The action does not use the parameter.**
+
+```ts
+// ping has no input
+createRouter().post(ping, "/{version}/ping", { mapInput: () => undefined });
+```
+
+#### When not to use it
+
+| You need | Use instead |
+| --- | --- |
+| A parameter with the same name as an input key that accepts a string | Nothing: the merge is automatic |
+| A numeric parameter | `z.coerce.number()` in the input schema |
+| Defaults or transforms | The input schema, for example `.default()` and `.transform()` |
+| Authentication or authorization | [Middleware](#authentication-belongs-in-middleware) |
+| A database lookup | Middleware or the action itself |
+
+#### Pitfalls
+
+- **`mapInput` runs before every middleware**, so also for callers that are not authenticated. See [Authentication belongs in middleware](#authentication-belongs-in-middleware).
+- **The body is dropped unless you return it.** Nothing warns you when all the input keys are optional.
+- **The order of the spread matters.** With `{ id: params.todoId, ...body }`, a client can send its own `id` in the body and override the one in the URL. Always put `params` last.
+- **An exception becomes a `500`, not a `400`.** `input` is not validated yet, and it is `undefined` when the body is empty. Spreading `undefined` is safe, but reading a nested property is not. Let an incomplete value reach the schema instead of throwing:
+
+```ts
+// createContact takes { firstName: string } with a minimum length of 1
+createRouter().post(createContact, "/contacts", {
+	mapInput: ({ input }) => ({
+		// Without the optional chaining, the body {} throws here and returns 500 INTERNAL_ERROR.
+		firstName: (input as { name?: { first?: string } } | undefined)?.name?.first ?? "",
+	}),
+});
+```
+
+- **The request body is already consumed.** Use `input`: `request.json()` and the other body methods throw, which also returns a `500`.
+- **A type error can point at the wrong place.** When the returned value does not match the action input, TypeScript may report that the path has an invalid parameter, or that the function is not assignable to `undefined`. Check the return value first.
+- **OpenAPI cannot derive the request.** A documented route with `mapInput` needs both `requestBodySchema` and `parameters`, see [Schema conversion](#schema-conversion).
+
+### Unsupported actions
+
+Actions with bind argument schemas (`bindArgsSchemas`) and bound functions (`action.bind(...)`) cannot be routed: the router throws.
+
+## Stateful actions
+
+An action defined with `stateAction()` needs a `stateSchema` route option: a Standard Schema for the previous result that the client sends back. TypeScript requires it for stateful actions and rejects it for the others.
+
+```ts title="src/lib/router.ts"
+export const router = createRouter().post(addToCounter, "/counter", {
+	stateSchema: z.object({ data: z.object({ count: z.number() }).optional() }),
+});
+```
+
+The request body is an envelope with only `input` and `prevResult` keys:
+
+```json
+{ "input": { "amount": 1 }, "prevResult": { "data": { "count": 3 } } }
+```
+
+- The body must be a JSON object, so send at least `{}`. Other keys are rejected.
+- A missing `prevResult` becomes `{}`. A present one is validated once with `stateSchema`, and schema transforms apply.
+- An invalid envelope or previous result returns `400` with the `INVALID_STATE` code.
+- Path parameters merge into `input`, and `mapInput` receives only `input`, after the state validation.
+
+<Callout type="warn">
+`prevResult` is untrusted client data. `stateSchema` checks its shape, not its authenticity or freshness. Never derive permissions, identifiers, or server state from it that the action does not verify again. Route handlers provide no session storage, replay protection, or concurrency control. `stateSchema` applies only to HTTP requests: the Server Action transport passes previous results straight from React. See [Untrusted client data](/docs/advanced/untrusted-client-data#previous-results).
+</Callout>
+
+## Responses and errors
+
+| Outcome | Status | Body |
+| --- | --- | --- |
+| Success | `200`, or `successStatus` | `{ data }`, or `{}` for a void action or a middleware that did not call `next()` |
+| Input validation failure (returned or thrown) | `400` | `{ validationErrors }` |
+| Server error returned by the action | `500`, or `serverErrorStatus(serverError)` | `{ serverError }` |
+| `redirect()` | `303` | Empty, with a `Location` header (non-ASCII characters are percent-encoded) |
+| `unauthorized()`, `forbidden()`, `notFound()` | `401`, `403`, `404` | `{ httpError }` |
+| Route handler failure | `4xx` or `500` | `{ httpError: { code, message } }` |
+
+The route handler error codes are:
+
+| Status | Code | Cause |
+| --- | --- | --- |
+| `400` | `INVALID_JSON` | The body is not valid UTF-8 JSON. |
+| `400` | `INVALID_INPUT` | The path has parameters and the body is not a JSON object. |
+| `400` | `INVALID_STATE` | Invalid stateful envelope or previous result. |
+| `400` | `INVALID_PATH` | The catch-all array in `params` contains a segment that is not a string. |
+| `401` | `UNAUTHORIZED` | The action or its middleware called `unauthorized()`. |
+| `403` | `FORBIDDEN` | The action or its middleware called `forbidden()`. |
+| `403` | `ORIGIN_NOT_ALLOWED` | See [Origin check](#origin-check). |
+| `404` | `NOT_FOUND` | No endpoint matches the path, or the action or its middleware called `notFound()`. |
+| `405` | `METHOD_NOT_ALLOWED` | The path exists, but not for this method. |
+| `413` | `BODY_TOO_LARGE` | The body is larger than `maxBodyBytes`. |
+| `415` | `UNSUPPORTED_MEDIA_TYPE` | A `Content-Type` that is not JSON, or a non-empty body without `Content-Type`. |
+| `500` | `INTERNAL_ERROR` | Any unexpected failure (sanitized). |
+
+### Status codes for server errors
+
+Map the `serverError` value (the output of your `handleServerError`, or a value from [`returnServerError()`](/docs/api/error-classes)) to a status with `serverErrorStatus`. Its argument has the action's server error type, and it must return a `4xx` or `5xx` status:
+
+```ts
+createRouter().post(reserveUsername, "/usernames", {
+	serverErrorStatus: (error) => (error === USERNAME_TAKEN ? 409 : 500),
+});
+```
+
+`successStatus` must be a `2xx` status that allows a body, so `204` and `205` are rejected.
+
+<Callout type="warn">
+Do not set [`throwServerError: true`](/docs/api/safe-action-client#actioncallbacks-action-callbacks) on an action that you expose. The action then throws the server error instead of returning it, so `serverErrorStatus` does not run, and the client gets a generic `500 INTERNAL_ERROR` without `serverError`. `throwValidationErrors` has no such effect: thrown validation errors still become `400`.
+</Callout>
+
+### Status types and `HttpStatus`
+
+Status options are typed with literal unions of the registered HTTP statuses, so your editor suggests valid values and TypeScript rejects invalid ones (such as `serverErrorStatus` returning `200`, or `successStatus: 204`):
+
+- `successStatus` is a `SuccessStatus`: `200`, `201`, `202`, `203`, `206`, `207`, `208`, or `226`.
+- `serverErrorStatus` returns an `ErrorStatus`: any registered `4xx` or `5xx` status.
+
+`next-safe-action/routes` also exports `HttpStatus`, a frozen object of named status codes. Each value has its literal type, so `HttpStatus.Conflict` and `409` are the same type, and you can use whichever form reads better, even in the same route:
+
+```ts
+import { createRouter, HttpStatus } from "next-safe-action/routes";
+
+createRouter().post(reserveUsername, "/usernames", {
+	successStatus: HttpStatus.Created,
+	serverErrorStatus: (error) => (error === USERNAME_TAKEN ? HttpStatus.Conflict : 500),
+});
+```
+
+A status that is not registered, or a value typed as `number`, is a type error. If you need one, cast it: `599 as ErrorStatus`. Use `headers` to add static response headers. The handlers always control `Cache-Control` (`no-store`), `Content-Type`, `Content-Length`, and the `Access-Control-*` headers.
+
+### Unexpected errors and `onError`
+
+Unexpected throws, `mapInput` and `serverErrorStatus` failures, invalid status values, and values that JSON cannot serialize (such as `BigInt` or circular objects) become a generic `500 INTERNAL_ERROR`. Some of these happen outside the action, so they do not reach `handleServerError`. Pass `onError` to log the original error:
+
+```ts
+createRouteHandlers(router, {
+	onError: (error, { request }) => console.error("Route action failed", request.url, error),
+});
+```
+
+The response stays a generic `500`. The handlers do not wait for an async `onError`, and ignores errors that it throws.
+
+### JSON serialization
+
+Responses use `JSON.stringify`, not React Flight: `Date` values become strings, `Map` and `Set` become `{}`, and `undefined` properties are omitted. Use an output schema and JSON-compatible values to keep a stable HTTP contract.
+
+`updateTag()` and `refresh()` from `next/cache` work only inside a Server Action, so they do not work when the action runs through a route handler. Use `revalidateTag()` or `revalidatePath()` in actions that you expose.
+
+## Security
+
+These endpoints are public HTTP APIs. The built-in protections of the Server Action transport do not apply to them.
+
+The handlers check the request origin, the content type, and the body size. Authentication is your part. For calls from other websites, see [Origins and CORS](#origins-and-cors).
+
+### Authentication belongs in middleware
+
+Route handlers do no authentication, authorization, or rate limiting. Add them as middleware on the client, like for any other action. The middleware runs for both transports: HTTP requests and Server Action calls. `unauthorized()` and `forbidden()` (which require the [`authInterrupts`](https://nextjs.org/docs/app/api-reference/config/next-config-js/authInterrupts) option) become `401` and `403` responses:
+
+```ts title="src/lib/safe-action.ts"
+import { unauthorized } from "next/navigation";
+
+export const authClient = createSafeActionClient().use(async ({ next }) => {
+	const session = await getSession(); // Reads a cookie or the Authorization header.
+	if (!session) unauthorized();
+	return next({ ctx: { session } });
+});
+```
+
+<Callout type="warn" title="Execution order">
+`stateSchema` validation and `mapInput` run **before** the action is called, so before every middleware of the action, including authentication. Treat their input as unauthenticated: keep them pure, do no database work in them, and make sure their result cannot tell anonymous callers anything. If this work must be protected, authenticate in the route file before you call the route handlers.
+</Callout>
+
+### Request bodies
+
+- A `Content-Type` must be `application/json` or `application/*+json`, even for an empty body, so an empty cross-site form post cannot run an action. An empty body without `Content-Type` is accepted, and a non-empty body requires one.
+- The default body limit is 1 MiB. Set `maxBodyBytes` to change it. The limit also applies to streamed bodies without `Content-Length`.
+- Invalid UTF-8 and invalid JSON return `400`.
+
+## Origins and CORS
+
+When a page in a browser calls your routes, two separate checks apply. They protect different things, and you configure them in different places:
+
+| | Origin check | CORS |
+| --- | --- | --- |
+| Who enforces it | The route handlers, on the server | The browser |
+| What it decides | Does the server run the action for this origin? | Can this page send the request and read the response? |
+| What it prevents | Another site making your users' browsers run actions (CSRF) | Another site reading your responses |
+| Where you configure it | `allowedOrigins` in `createRouteHandlers()` | Response headers in `next.config.ts` |
+
+The route handlers do the origin check for you. They never send CORS headers, because Next.js already has a place for them that also covers your other routes.
+
+### What you need to configure
+
+An origin is the scheme, the host, and the port together. `https://example.com`, `https://app.example.com`, and `http://localhost:3001` are three different origins. If your own app is the only website that calls the routes, there is nothing to configure.
+
+| Who calls the routes | `allowedOrigins` | CORS headers |
+| --- | --- | --- |
+| Pages of the same app | Not needed | Not needed |
+| Servers, scripts, and native mobile apps | Not needed | Not needed |
+| Pages of the same app, behind a [proxy that changes the host](#behind-a-reverse-proxy) | Your public origin | Not needed |
+| A website on another origin (domain, subdomain, or port) | Its origin | [Needed](#cross-origin-browser-calls) |
+| Any website, for a public API | [`"*"`](#allow-every-website) | Needed |
+
+### Origin check
+
+Browsers send an `Origin` header with every `POST`, `PUT`, `PATCH`, and `DELETE` request, and a page cannot change it. The handlers use it like this:
+
+| `Origin` header | Result |
+| --- | --- |
+| Missing (curl, server-to-server calls) | Accepted |
+| Same origin as the app | Accepted |
+| Listed in `allowedOrigins` | Accepted |
+| Anything else, including `null` | `403` with the code `ORIGIN_NOT_ALLOWED` |
+
+The app's own origin comes from the request: the host from `X-Forwarded-Host` (or `Host`), and the scheme from `X-Forwarded-Proto` (or the request URL). An `https` page on the same host is always accepted, also when a proxy terminates TLS and the app itself sees `http`. An `http` page never matches an `https` app.
+
+<Callout type="warn">
+The origin check is not authentication. A client that is not a browser can leave out the header or send any value. [Authenticate callers in middleware](#authentication-belongs-in-middleware).
+</Callout>
+
+Each entry of `allowedOrigins` is one exact origin. Entries are normalized, so a trailing slash, a default port, or uppercase letters make no difference. An invalid entry throws when `createRouteHandlers()` runs:
+
+| Entry | Result |
+| --- | --- |
+| `https://app.example.com` | Valid |
+| `https://app.example.com/` or `https://app.example.com:443` | Valid, same as above |
+| `http://localhost:3001` | Valid |
+| `app.example.com` | Error: the scheme is missing |
+| `https://app.example.com/api` | Error: an origin has no path |
+| `https://*.example.com` | Error: wildcards are not supported, list each origin |
+
+This option is not related to [`serverActions.allowedOrigins`](https://nextjs.org/docs/app/api-reference/config/next-config-js/serverActions) in the Next.js config, which applies only to Server Actions.
+
+### Cross-origin browser calls
+
+For a JSON request to another origin, the browser first asks for permission with an `OPTIONS` request, the preflight. Next.js answers it, but without CORS headers the browser stops there and never sends the real request. So a website on another origin needs both settings: CORS headers, so that its browser sends the request, and `allowedOrigins`, so that the handlers accept it.
+
+Keep the list in one file, and import it in both places:
+
+<Steps>
+<Step>
+
+#### List the origins once
+
+```ts title="src/lib/origins.ts"
+export const allowedOrigins = ["https://admin.example.com", "https://partner.com"];
+```
+
+</Step>
+<Step>
+
+#### Accept them in the route handlers
+
+```ts title="src/app/api/[[...path]]/route.ts"
+import { createRouteHandlers } from "next-safe-action/routes";
+import { allowedOrigins } from "@/lib/origins";
+import { router } from "@/lib/router";
+
+export const { POST, PUT, PATCH, DELETE } = createRouteHandlers(router, { allowedOrigins });
+```
+
+</Step>
+<Step>
+
+#### Send the CORS headers
+
+`Access-Control-Allow-Origin` can contain only one origin, so this adds one rule for each origin. `has` applies a rule only to requests from that origin:
+
+```ts title="next.config.ts"
+import type { NextConfig } from "next";
+import { allowedOrigins } from "./src/lib/origins";
+
+const nextConfig: NextConfig = {
+	async headers() {
+		return allowedOrigins.map((origin) => ({
+			source: "/api/:path*",
+			has: [{ type: "header", key: "origin", value: origin }],
+			headers: [
+				{ key: "Access-Control-Allow-Origin", value: origin },
+				{ key: "Access-Control-Allow-Methods", value: "POST, PUT, PATCH, DELETE" },
+				{ key: "Access-Control-Allow-Headers", value: "Content-Type, Authorization" },
+			],
+		}));
+	},
+};
+
+export default nextConfig;
+```
+
+</Step>
+</Steps>
+
+- `source` must cover the catch-all folder. It also matches the other routes under that path, so make it narrower if they must stay private to your app.
+- Add every other request header that the website sends, such as `x-api-key`, to `Access-Control-Allow-Headers`.
+- `next build` evaluates `headers()`. If the list comes from environment variables, set them at build time, and build again after a change.
+- If you already send CORS headers from [`proxy.ts`](https://nextjs.org/docs/app/api-reference/file-conventions/proxy#cors), keep them there and import the same list. Use one place only: browsers reject a response with two `Access-Control-Allow-Origin` values.
+
+#### Send cookies from another origin
+
+Browsers do not send cookies to another origin by default. Prefer a token in the `Authorization` header. If the website must use the session cookie of your app:
+
+1. Add `{ key: "Access-Control-Allow-Credentials", value: "true" }` to the headers above.
+2. Call the route with `fetch(url, { credentials: "include" })`.
+3. If the website is on another site (`partner.com` and `example.com`, but not two subdomains of `example.com`), set the cookie with `SameSite=None; Secure`. Some browsers block these third-party cookies anyway.
+
+Every origin in the list can then run actions as the signed-in user and read the results, so list only websites that you trust as much as your own.
+
+### Allow every website
+
+A public API that browsers call from websites that you do not know can accept every origin. Set `allowedOrigins` to the string `"*"`, not to a list:
+
+```ts title="src/app/api/[[...path]]/route.ts"
+export const { POST, PUT, PATCH, DELETE } = createRouteHandlers(router, { allowedOrigins: "*" });
+```
+
+The CORS headers no longer depend on the origin, so one rule is enough:
+
+```ts title="next.config.ts"
+async headers() {
+	return [
+		{
+			source: "/api/:path*",
+			headers: [
+				{ key: "Access-Control-Allow-Origin", value: "*" },
+				{ key: "Access-Control-Allow-Methods", value: "POST, PUT, PATCH, DELETE" },
+				{ key: "Access-Control-Allow-Headers", value: "Content-Type, Authorization" },
+			],
+		},
+	];
+},
+```
+
+With `"*"`, a request from another origin that carries cookies gets `403`. Browsers attach cookies on their own, so any website could otherwise run actions as your signed-in users, and a `POST` without a body does not even need a preflight. Tokens in the `Authorization` header are safe, because a page must add them itself. Your own app can still use cookies.
+
+<Callout type="warn">
+This protects cookies only. Do not use `"*"` for routes that trust the network, such as an internal API without authentication, or that use HTTP Basic authentication: a browser inside that network, or with saved credentials, can be used by any website.
+</Callout>
+
+### Local development
+
+The same rules apply to `next dev`. Calls from the app's own pages need no configuration.
+
+A separate frontend on another port, such as `http://localhost:3001`, is another origin. It needs both settings, so add it to the shared list in development only:
+
+```ts title="src/lib/origins.ts"
+export const allowedOrigins = [
+	"https://admin.example.com",
+	...(process.env.NODE_ENV === "development" ? ["http://localhost:3001"] : []),
+];
+```
+
+For a browser, `localhost` and `127.0.0.1` are different origins: open the page and call the routes with the same one.
+
+### Behind a reverse proxy
+
+If your proxy keeps the original `Host` header, or sends it as `X-Forwarded-Host`, there is nothing to configure. If it replaces `Host` and sends nothing else, the handlers cannot know your public origin, and requests from your own pages get `403`. Make the proxy send `X-Forwarded-Host`, or add your public origin to `allowedOrigins`. CORS headers are not needed, because for the browser the page and the routes have the same origin.
+
+It is good practice to make the proxy overwrite the `X-Forwarded-*` headers that clients send. The origin check does not depend on it: a page on another origin cannot add these headers without a preflight, unless your own CORS headers allow them.
+
+### Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| The browser console reports a CORS error, and the `POST` never reaches the server | The preflight response has no CORS headers for this origin | [Add the CORS headers](#cross-origin-browser-calls) |
+| The console reports that a header is not allowed | The header is missing in `Access-Control-Allow-Headers` | Add it there |
+| `403` `ORIGIN_NOT_ALLOWED` from another website | The origin is not in `allowedOrigins` | Add it |
+| `403` `ORIGIN_NOT_ALLOWED` from your own app, but only in production | The proxy changes `Host` | See [Behind a reverse proxy](#behind-a-reverse-proxy) |
+| `403` with a message about cookies | `allowedOrigins` is `"*"`, and the request carries cookies | Remove `credentials: "include"`, or list the origin |
+| It works with curl, but not in the browser | curl sends no `Origin` header and ignores CORS | Check the rows above |
+
+## OpenAPI
+
+`generateOpenApiDocument()` generates an OpenAPI 3.1 document from a router. It does not run actions, middleware, input schema factories, `mapInput`, `stateSchema`, or `serverErrorStatus`. You serve the document from a route and point any OpenAPI viewer at it.
+
+### 1. Opt routes in
+
+Only routes with an `openapi` option are documented:
+
+```ts title="src/lib/router.ts"
+export const router = createRouter().post(createUser, "/users", {
+	successStatus: 201,
+	openapi: { operationId: "createUser", summary: "Create a user", tags: ["users"] },
+});
+```
+
+A route with `serverErrorStatus` must list every status that the mapper can return in `serverErrorStatuses`. TypeScript checks the list: the mapper may only return the statuses in it, so a status that the mapper returns but the document does not list is a type error on `serverErrorStatus`:
+
+```ts
+createRouter().post(reserveUsername, "/usernames", {
+	// Error: the mapper returns 409, but the list has only 500.
+	serverErrorStatus: (error) => (error === USERNAME_TAKEN ? 409 : 500),
+	openapi: { operationId: "reserveUsername", serverErrorStatuses: [500] },
+});
+```
+
+The check needs literal statuses in the list. A shared `RouteOpenApi` object, or a list typed as `ErrorStatus[]`, allows every error status.
+
+### 2. Serve the document
+
+The core lets you customize the server error and validation error shapes, so the generator cannot guess them. Describe them once in the document options. A route's `openapi` option can override them.
+
+```ts title="src/app/api/openapi.json/route.ts"
+import { generateOpenApiDocument } from "next-safe-action/routes";
+import { router } from "@/lib/router";
+
+// Generated once, when the module loads, so configuration errors surface early.
+const document = generateOpenApiDocument(router, {
+	info: { title: "My API", version: "1.0.0" },
+	// Route paths are relative to the catch-all folder, so the server URL includes it.
+	servers: [{ url: "/api" }],
+	// Describe your real handleServerError output and validation errors format.
+	serverErrorSchema: { type: "string" },
+	validationErrorsSchema: { type: "object" },
+});
+
+export function GET() {
+	return Response.json(document);
+}
+```
+
+A static route such as `/api/openapi.json` takes priority over the catch-all, so do not add a route with the same path. The document lists every documented route: protect the route if your API is private.
+
+### 3. Add a viewer
+
+Any OpenAPI 3.1 viewer can read the document. This route loads [Scalar](https://scalar.com) from jsDelivr, pinned to an exact version with Subresource Integrity, so it needs no npm package:
+
+```ts title="src/app/api/docs/route.ts"
+const html = `<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>API reference</title>
+	</head>
+	<body>
+		<div id="app"></div>
+		<script
+			src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.72.1/dist/browser/standalone.js"
+			integrity="sha384-U11tb2XnKvmwt8RlTvnwUnYgrN+ur4Xyh9htLhjajWNR/Oyl5AX5DEz00qRmlrmK"
+			crossorigin="anonymous"
+		></script>
+		<script>
+			Scalar.createApiReference("#app", { url: "/api/openapi.json" });
+		</script>
+	</body>
+</html>`;
+
+export function GET() {
+	return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+}
+```
+
+Open `/api/docs`. Its test requests are same-origin, so the origin check accepts them. When you change the version, update the `integrity` hash too. If your app sets a Content Security Policy, allow the CDN or install the viewer from npm (`@scalar/api-reference`) and serve it yourself. Swagger UI (`swagger-ui-dist`) and Redoc work with the same document URL.
+
+### Document authentication
+
+[Your middleware](#authentication-belongs-in-middleware) checks the credentials. The document only tells clients and viewers how to send them, in two steps: `securitySchemes` defines the authentication methods, and `security` says which ones a route needs. For a bearer token:
+
+```ts title="src/app/api/openapi.json/route.ts"
+const document = generateOpenApiDocument(router, {
+	info: { title: "My API", version: "1.0.0" },
+	servers: [{ url: "/api" }],
+	serverErrorSchema: { type: "string" },
+	validationErrorsSchema: { type: "object" },
+	securitySchemes: {
+		bearer: { type: "http", scheme: "bearer" },
+	},
+	// The default for every route.
+	security: [{ bearer: [] }],
+});
+```
+
+A route replaces the default with its own `security`:
+
+```ts title="src/lib/router.ts"
+export const router = createRouter()
+	// Uses the default: a bearer token.
+	.post(createItem, "/items", { openapi: { operationId: "createItem" } })
+	// Public.
+	.post(login, "/login", { openapi: { operationId: "login", security: [] } });
+```
+
+| `security` | Meaning |
+| --- | --- |
+| Not set on a route | The route uses the document default |
+| `[]` | Public |
+| `[{ bearer: [] }]` | Requires the bearer token |
+| `[{ bearer: [] }, { apiKey: [] }]` | Requires one of the two |
+| `[{ bearer: [], apiKey: [] }]` | Requires both |
+| `[{ bearer: [] }, {}]` | Authentication is optional |
+
+The array next to each name lists the required scopes of `oauth2` and `openIdConnect` schemes. Keep it empty for the others. Other common schemes are:
+
+```ts
+securitySchemes: {
+	apiKey: { type: "apiKey", in: "header", name: "x-api-key" },
+	session: { type: "apiKey", in: "cookie", name: "session" },
+}
+```
+
+<Callout type="warn">
+`security` does not protect a route. Without a middleware that checks the credentials, the route is public, whatever the document says.
+</Callout>
+
+Do not describe the `Authorization` header in `parameters`: the OpenAPI specification tells tools to ignore header parameters named `Authorization`, `Accept`, and `Content-Type`, so the generator rejects them.
+
+### Schema conversion
+
+The generator reads JSON Schema from your Standard Schema validators through [Standard JSON Schema](https://standardschema.dev/json-schema) (`~standard.jsonSchema`, available from Zod 4.2), with the Draft 2020-12 target. The input schema and `stateSchema` are converted on the input side, and the output schema on the output side. When a validator cannot be converted, or the action has no output schema, pass a JSON Schema override in `openapi`: `requestBodySchema`, `prevResultSchema`, or `outputSchema`.
+
+Generation throws a `TypeError` that names the operation when:
+
+- The action has no output schema and no `outputSchema` override. For a void action, pass `outputSchema: false`.
+- The server error or validation errors schema is missing from both the document options and the route.
+- The action uses an input schema factory and has no `requestBodySchema`.
+- The route uses `mapInput` without both `requestBodySchema` and `parameters` (an empty array is valid). The generator cannot know the shape that `mapInput` accepts.
+- The route uses `serverErrorStatus` without a non-empty `serverErrorStatuses` list. List every status that the mapper can return, including `500` if it can fall back to it.
+- The `operationId` is duplicated, or is not an identifier (letters, digits, and underscores, with no leading digit).
+- A `security` requirement names a scheme that is not in `securitySchemes`.
+- `parameters` contains an `Authorization`, `Accept`, or `Content-Type` header (see [Document authentication](#document-authentication)).
+- Two schemas get the same component name (see [Components](#components)).
+
+For a `mapInput` route, describe the HTTP request yourself. This is the `updateProfile` route from [When to use it](#when-to-use-it), where the body is flat and the parameter is `{userId}`:
+
+```ts
+openapi: {
+	operationId: "updateProfile",
+	requestBodySchema: { type: "object", required: ["firstName"], properties: { firstName: { type: "string" } } },
+	parameters: [{ name: "userId", in: "path", required: true, schema: { type: "string" } }],
+}
+```
+
+### Request body and parameters
+
+- For a route without `mapInput`, each path parameter is derived from the input JSON Schema: `properties[param]` becomes the component `<operationId>_Param_<name>` and a required path parameter. The request body schema is the input schema without those properties, and without them in `required`. If no properties remain, a non-stateful route has no `requestBody`.
+- The request body is documented as required when the action has an input schema or a `requestBodySchema`. For a route with derived path parameters, it is required only when some non-parameter property is required. Optionality that the JSON Schema does not show cannot be detected without running the validator, so set `requestBodyRequired` yourself when the default is wrong. The `parameters` and `requestBodySchema` overrides still work and win over the derived values.
+- With `mapInput`, the generator cannot derive anything, so `requestBodySchema` and `parameters` stay required.
+- For stateful actions, the generated body is the `{ input, prevResult }` envelope, and it is always required. A `requestBodySchema` override describes the complete envelope.
+- `parameters` documents the path, query, header, and cookie parameters, such as a header that `mapInput` reads. For credentials, [use `security`](#document-authentication) instead. Each entry needs a `schema`, `(name, in)` pairs must be unique, path parameters must exist in the template, and every template parameter must be listed with `required: true`.
+
+### Components
+
+Every schema becomes a component in `components.schemas`: `createUser_Input`, `createUser_Output`, `createUser_ServerError`, and so on, plus a shared `HttpError`. The generator flattens each schema so that viewers resolve every reference against the document:
+
+- `$id` and `$schema` are removed.
+- Each `$defs` entry becomes its own component named `<component>_<key>`, for example `createUser_Input_Address`. Zod emits `$defs` for recursive schemas and for schemas registered with `.meta({ id })`.
+- Local references (`#`, `#/$defs/...`) are rewritten to `#/components/schemas/...`.
+
+Overrides can use document references such as `{ "$ref": "#/components/schemas/createUser_Output" }`: they are kept unchanged.
+
+## API reference
+
+### `createRouter(options?)`
+
+Returns an empty, immutable `Router`. `options.prefix` is joined to every route path, see [Subrouters](#subrouters). Its methods add one route each and return a new router:
+
+```ts
+router.post(action, path, config?)
+router.put(action, path, config?)
+router.patch(action, path, config?)
+router.delete(action, path, config?)
+```
+
+`action` is an action created with `action()` or `stateAction()`. `path` is a template relative to the catch-all folder, for example `/users/{id}`. Its parameters merge into the action input, see [Input and path parameters](#input-and-path-parameters). `router.routes` lists the routes in the order they were added. The route config is:
+
+<TypeTable
+	type={{
+		mapInput: {
+			description: "Optional escape hatch. Builds the action input from the parsed body, the typed path parameters, and the request. Replaces the automatic path parameter merge and its type check. Its return type must match the action input. Runs before middleware.",
+			type: "(args: { input: unknown; params: Readonly<Record<Param, string>>; request: Request }) => Input | Promise<Input>",
+		},
+		stateSchema: {
+			description: "Standard Schema for prevResult. Required for stateAction(), not allowed otherwise. Runs before middleware.",
+			type: "StandardSchemaV1",
+		},
+		successStatus: {
+			description: "Success status. A 2xx status other than 204 and 205.",
+			type: "SuccessStatus",
+			default: "200",
+		},
+		headers: {
+			description: "Static headers added to every response of this route.",
+			type: "HeadersInit",
+		},
+		serverErrorStatus: {
+			description: "Maps a returned serverError to a 4xx or 5xx status. With openapi.serverErrorStatuses, it may only return the listed statuses.",
+			type: "(error: ServerError) => ErrorStatus",
+			default: "() => 500",
+		},
+		openapi: {
+			description: "Opts the route into OpenAPI generation. See RouteOpenApi.",
+			type: "RouteOpenApi",
+		},
+	}}
+/>
+
+### `mergeRouters(...routers)`
+
+Returns a new router with no prefix that contains the routes of every argument, in order. Throws on duplicate or ambiguous routes across the routers.
+
+### `RouteOpenApi`
+
+<TypeTable
+	type={{
+		operationId: {
+			description: "Unique identifier (letters, digits, underscores). Also the prefix of the component names.",
+			type: "string",
+			required: true,
+		},
+		summary: { description: "Operation summary.", type: "string" },
+		description: { description: "Operation description.", type: "string" },
+		tags: { description: "Operation tags.", type: "string[]" },
+		outputSchema: {
+			description: "JSON Schema for data. Overrides the converted output schema.",
+			type: "JsonSchema",
+		},
+		requestBodySchema: {
+			description: "JSON Schema for the complete request body. Overrides the converted input schema. Required with mapInput or an input schema factory. Without mapInput, the default is the input schema minus the path parameter properties.",
+			type: "JsonSchema",
+		},
+		requestBodyRequired: {
+			description: "Whether the request body is required.",
+			type: "boolean",
+			default: "true when there is an input schema or requestBodySchema; with derived path parameters, true when some other property is required",
+		},
+		prevResultSchema: {
+			description: "JSON Schema for prevResult. Overrides the converted stateSchema.",
+			type: "JsonSchema",
+		},
+		parameters: {
+			description: "The path, query, header, and cookie parameters. Overrides the path parameters derived from the input schema. Required with mapInput.",
+			type: "OpenApiParameter[]",
+		},
+		security: {
+			description: "Replaces the document's security requirements for this route. An empty list marks the route as public.",
+			type: "OpenApiSecurityRequirement[]",
+		},
+		serverErrorStatuses: {
+			description: "Every status that serverErrorStatus can return, including 500 if it can. Required with serverErrorStatus. TypeScript checks that the mapper returns only these statuses.",
+			type: "ErrorStatus[]",
+		},
+		serverErrorSchema: {
+			description: "JSON Schema for serverError. When set, overrides the document option.",
+			type: "JsonSchema",
+		},
+		validationErrorsSchema: {
+			description: "JSON Schema for validationErrors. When set, overrides the document option.",
+			type: "JsonSchema",
+		},
+	}}
+/>
+
+`OpenApiParameter` is `{ name, in: "path" | "query" | "header" | "cookie", schema, required?, description?, deprecated? }`, and `JsonSchema` is `boolean | Record<string, unknown>`.
+
+### `createRouteHandlers(router, options?)`
+
+Returns `{ POST, PUT, PATCH, DELETE }` for the route file.
+
+<TypeTable
+	type={{
+		maxBodyBytes: {
+			description: "Maximum request body size in bytes.",
+			type: "number",
+			default: "1048576 (1 MiB)",
+		},
+		allowedOrigins: {
+			description: "Other origins that the origin check accepts, in addition to the same origin. '*' accepts every origin, but not with cookies. The handlers do not send CORS headers, see Origins and CORS.",
+			type: "readonly string[] | '*'",
+			default: "[]",
+		},
+		onError: {
+			description: "Receives the original error behind every sanitized 500 response. It cannot change or delay the response.",
+			type: "(error: unknown, context: { request: Request }) => void | Promise<void>",
+		},
+	}}
+/>
+
+### `generateOpenApiDocument(router, options)`
+
+Returns an OpenAPI 3.1 document object. Import it from `next-safe-action/routes`. Only routes with an `openapi` option are included.
+
+<TypeTable
+	type={{
+		info: {
+			description: "The OpenAPI info object.",
+			type: "{ title: string; version: string; description?: string }",
+			required: true,
+		},
+		servers: {
+			description: "The OpenAPI servers. Include the catch-all folder path in the URL, for example /api.",
+			type: "{ url: string; description?: string }[]",
+		},
+		securitySchemes: {
+			description: "Authentication methods by name: http, apiKey, oauth2, openIdConnect, or mutualTLS. They document the API and do not protect it.",
+			type: "Record<string, OpenApiSecurityScheme>",
+		},
+		security: {
+			description: "Default security requirements of every route.",
+			type: "OpenApiSecurityRequirement[]",
+		},
+		serverErrorSchema: {
+			description: "Default JSON Schema for serverError. Required unless every documented route sets its own.",
+			type: "JsonSchema",
+		},
+		validationErrorsSchema: {
+			description: "Default JSON Schema for validationErrors. Required unless every documented route sets its own.",
+			type: "JsonSchema",
+		},
+	}}
+/>
+
+## Entry point reference
+
+| Entry point | Exports | Environment |
+|---|---|---|
+| `next-safe-action/routes` | `createRouter`, `mergeRouters`, `createRouteHandlers`, `generateOpenApiDocument`, `HttpStatus`, and the types `Router`, `Route`, `RouteConfig`, `RouteOpenApi`, `SuccessStatus`, `ErrorStatus`, `RouteHandlersOptions`, `OpenApiDocumentOptions`, `OpenApiParameter`, `OpenApiSecurityScheme`, `OpenApiSecurityRequirement`, `JsonSchema`, `HttpError` | Server |
+
+## See also
+
+- [Middleware guide](/docs/guides/middleware): add authentication and authorization to the client
+- [Framework errors](/docs/advanced/framework-errors): `redirect()`, `notFound()`, `unauthorized()`, and `forbidden()` in actions
+- [Custom validation errors](/docs/advanced/custom-validation-errors): the validation error shapes to describe in `validationErrorsSchema`

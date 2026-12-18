@@ -34,6 +34,7 @@ Lint and format configuration files are organized as:
 - [`packages/adapter-react-hook-form`](./packages/adapter-react-hook-form): contains the source code of the `@next-safe-action/adapter-react-hook-form` adapter for react-hook-form integration;
 - [`packages/adapter-tanstack-query`](./packages/adapter-tanstack-query): contains the source code of the `@next-safe-action/adapter-tanstack-query` adapter for TanStack Query mutation integration;
 - [`packages/adapter-better-auth`](./packages/adapter-better-auth): contains the source code of the `@next-safe-action/adapter-better-auth` adapter for Better Auth session middleware integration;
+- [`packages/codemod`](./packages/codemod): contains the source code of the `@next-safe-action/codemod` CLI that migrates projects to new major versions;
 - [`apps/playground`](./apps/playground): contains the source code of the Next.js playground app, which is a basic implementation of the library;
 - [`apps/docs`](./apps/docs): contains the source code of the [next-safe-action documentation website](https://next-safe-action.dev), built with Fumadocs (content in `content/docs/`).
 
@@ -65,7 +66,7 @@ pnpm run build:lib && pnpm run pg
 
 If you updated user facing APIs of the library, you're **not required**, but **highly encouraged** to:
 - update [the documentation](./apps/docs/content/docs) of the library to reflect the changes you've made.
-- write tests for the changes you've made. They should be placed in the appropriate `__tests__` directory for the affected package ([`next-safe-action`](./packages/next-safe-action/src/__tests__), [`adapter-react-hook-form`](./packages/adapter-react-hook-form/src/__tests__), [`adapter-tanstack-query`](./packages/adapter-tanstack-query/src/__tests__), or [`adapter-better-auth`](./packages/adapter-better-auth/src/__tests__)).
+- write tests for the changes you've made. They should be placed in the appropriate `__tests__` directory for the affected package ([`next-safe-action`](./packages/next-safe-action/src/__tests__), [`adapter-react-hook-form`](./packages/adapter-react-hook-form/src/__tests__), [`adapter-tanstack-query`](./packages/adapter-tanstack-query/src/__tests__), [`adapter-better-auth`](./packages/adapter-better-auth/src/__tests__), or [`codemod`](./packages/codemod/src/__tests__)).
 - add a Changeset file using `pnpm run changeset`.
 
 These steps can be done in later stages of the PR too, for instance when a maintainer already approved your code updates.
@@ -93,7 +94,7 @@ Once you're done with your code changes, you can finally commit and push them to
 
 There is no enforced commit message format in the repository. Use clear commit messages that describe the change.
 
-For PRs targeting `main` that touch package or release-related files, include a Changeset file in your PR:
+For PRs targeting `main` or `beta` that touch package or release-related files, include a Changeset file in your PR:
 
 ```sh
 pnpm run changeset
@@ -105,4 +106,16 @@ If you need to keep the PR in the Changesets flow without producing a version bu
 pnpm run changeset:empty
 ```
 
-PR CI runs `pnpm run lint:lib`, `pnpm run test:lib`, and `changeset status --since=origin/main` before merge. The release workflow uses Changesets to create version PRs and publish from `main`.
+PR CI runs `pnpm run lint:lib`, `pnpm run test:lib`, and `changeset status` against the PR's base branch before merge. The release workflow uses Changesets to create version PRs, and publishes stable releases from `main` and prereleases from `beta`.
+
+### Beta releases
+
+`beta` is a long-lived branch for the next release that needs prereleases. PRs for that release target `beta`, everything else targets `main`. Merging the "Version Packages (beta)" PR publishes to the npm `beta` tag, and `latest` does not move.
+
+For maintainers, one prerelease cycle is:
+
+1. **Start:** fast-forward `beta` to `main`, run `pnpm exec changeset pre enter beta`, and commit `.changeset/pre.json`. The release workflow does nothing on `beta` outside of pre mode.
+2. **Develop:** merge PRs into `beta`, and merge `main` into `beta` often. After a stable release on `main`, the `package.json` versions and changelogs conflict: keep the prerelease versions, and keep the changelog entries from both sides.
+3. **Finish:** on `beta`, run `pnpm exec changeset pre exit`, restore the stable `next-safe-action` peer range in the adapters (Changesets rewrites it to a prerelease range such as `>=9.0.0-beta.0`), and remove the notes marked `beta-only` (`git grep beta-only -- apps packages`).
+4. **Release:** open a PR from `beta` to `main` and merge it with a merge commit, never a squash, so `beta` can be fast-forwarded later. Then merge the "Version Packages" PR on `main`.
+5. **Realign:** fast-forward `beta` to `main`.

@@ -80,20 +80,34 @@ export function layoutReducer(groups: Group[], change: LayoutChange): Group[] {
 
 ### Define the stateful action
 
-`prevResult.data` is always the last confirmed state. The hook substitutes it when a dispatch fails,
-so one rejected write cannot leave the rest of the queue without a base to build on.
+Load the current state on the server and apply only the validated change. Because dispatches are
+queued, each one reads what the previous one saved.
 
 ```ts title="src/app/actions.ts"
 "use server";
 
-export const saveLayout = actionClient
+import { revalidatePath } from "next/cache";
+import { layoutReducer } from "@/features/layout/reducer";
+import { authClient } from "@/lib/safe-action";
+
+export const saveLayout = authClient
 	.inputSchema(layoutChangeSchema)
-	.stateAction(async ({ parsedInput }, { prevResult }) => {
-		const next = layoutReducer(prevResult.data!, parsedInput);
-		await db.layout.save(next);
+	.stateAction(async ({ parsedInput, ctx }) => {
+		// Read from the database, not from `prevResult`: the client sends that value
+		const current = await db.layout.findByUser(ctx.user.id);
+		const next = layoutReducer(current, parsedInput);
+		await db.layout.save(ctx.user.id, next);
+
+		revalidatePath("/channels");
 		return next;
 	});
 ```
+
+<Callout type="warn">
+Do not build the saved state from `prevResult.data`. It is the last confirmed state, but the browser
+sends it, so a user could replace it and save any layout. See [Untrusted client
+data](/docs/advanced/untrusted-client-data#previous-results).
+</Callout>
 
 </Step>
 <Step>
@@ -187,7 +201,8 @@ Confirmed state is the more recent of the action's `data` and `currentState`, an
   action's own `data` wins when it settles. A `currentState` that arrives once nothing is in flight
   wins instead.
 
-The second rule matters when a payload arrives mid-queue: it usually acknowledges the dispatch
+The second rule matters only to an action that builds on `prevResult`, when a payload arrives
+mid-queue: it usually acknowledges the dispatch
 *before* the running one, and treating it as newer would drop the running dispatch's write and let
 the dispatch after it overwrite the change.
 
@@ -258,25 +273,23 @@ A rejected dispatch reverts the UI. It does not prove the server changed nothing
 runs after your server code returns, so a write can land and still surface an error. Durable
 correctness still needs transactions, idempotency keys, or authoritative revalidation.
 
-## The queue assumes you are the only writer
+## The queue orders only your own dispatches
 
-Every dispatch sends the client's confirmed state as `prevResult`, and your action writes the next
-state from it. That is last-write-wins by construction, and it is fine while the user is the only
-person changing this data.
+The queue belongs to one hook instance. Another tab, another user, or a background job can still
+write the same data while your dispatches run.
 
-It is not fine with a second writer, for example another tab, another user, or a background job.
-Say an external change lands while one of your dispatches is in flight:
+An action that loads the current state on the server, like `saveLayout` above, builds on those
+external changes instead of overwriting them, and its returned state carries them back to the page.
+Two things are still your job:
 
-- The page **shows** it, because a new `currentState` always supersedes the committed result.
-- The next queued dispatch does **not** build on it. It builds on what the running action returned,
-  which is what the server held after that write, and the external change was already overwritten
-  there.
+- **Make the read and the write atomic.** Two tabs can read the same layout at the same moment, and
+  then the later save overwrites the earlier one. Use a transaction that locks the row, or a version
+  column that rejects an outdated write.
+- **Handle a change that no longer applies.** The item that the user moved can be gone. Return the
+  state unchanged, or report it with `returnServerError()`.
 
-So the client does not invent a conflict, it reports one that the server already resolved in favour
-of the later write. If losing that change is not acceptable, the resolution has to happen on the
-server: write a delta instead of the whole state, or guard the write with a version column, an
-`updatedAt` check, or a transaction. No client-side base can fix it, because the client cannot know
-what reached the server first.
+An action that builds on `prevResult` gets none of this. It starts from the copy that the browser
+holds, so it silently overwrites every external change that landed after that copy was confirmed.
 
 <Callout type="warn">
 If data changes independently of the user often enough to matter, this hook is the wrong tool. See
