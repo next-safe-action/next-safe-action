@@ -18,11 +18,19 @@ Use `.bindArgsSchemas()` to define schemas for the extra arguments. The schemas 
 "use server";
 
 import { z } from "zod";
-import { actionClient } from "@/lib/safe-action";
+import { authClient } from "@/lib/safe-action";
 
-export const updateItem = actionClient
+export const updateItem = authClient
 	.bindArgsSchemas<[itemId: z.ZodString]>([z.string().uuid()])
 	.inputSchema(z.object({ name: z.string().min(1) }))
+	.useValidated(async ({ bindArgsParsedInputs: [itemId], ctx, next }) => {
+		// The client can change bound values, so check that the user owns this item
+		const item = await db.item.findUnique({ where: { id: itemId } });
+		if (item?.ownerId !== ctx.user.id) {
+			throw new Error("Not your item");
+		}
+		return next();
+	})
 	.action(async ({ parsedInput, bindArgsParsedInputs: [itemId] }) => {
 		// itemId is typed as string (validated UUID)
 		// parsedInput.name is typed as string
@@ -70,9 +78,11 @@ export function ItemForm({ action }: { action: typeof updateItem }) {
 </Step>
 </Steps>
 
-<Callout>
-**Why use bind args instead of including the ID in the input?** Bind args are set on the server (in a Server Component) and can't be tampered with by the client. This is a security pattern, the client only sends the input, not the ID.
+<Callout type="warn">
+**Bind args are not a security boundary.** Next.js sends bound values to the browser in plain text, and the browser sends them back with every call, even when a Server Component binds them. A user can replace the ID with any other valid ID. `bindArgsSchemas()` checks only the format, so always verify that the user can access the resource. See [Untrusted client data](/docs/advanced/untrusted-client-data#bind-arguments).
 </Callout>
+
+**Why use bind args instead of including the ID in the input?** They keep the form input separate from the context it applies to. The form component only handles the fields that the user fills in, and the same component works for any item.
 
 ## Named tuple types
 
@@ -106,4 +116,5 @@ const deleteItem = deleteItemAction.bind(null, item.id);
 
 - [Action result](/docs/concepts/action-result): how bind args validation errors appear in the result
 - [`.bindArgsSchemas()` method](/docs/api/safe-action-client#bindargsschemas): API reference
+- [Untrusted client data](/docs/advanced/untrusted-client-data): which action values the client controls
 - [Form actions](/docs/guides/form-actions): using bind args with progressive enhancement

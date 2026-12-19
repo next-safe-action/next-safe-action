@@ -26,9 +26,6 @@ yarn-error.log*
 # Local test file
 /packages/next-safe-action/src/test.ts
 
-# Fumadocs generated types
-.source
-
 # Playwright
 .playwright-mcp
 

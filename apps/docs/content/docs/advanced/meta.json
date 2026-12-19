@@ -3,12 +3,14 @@
 	"pages": [
 		"output-validation",
 		"bind-arguments",
+		"untrusted-client-data",
 		"extend-schemas",
 		"metadata",
 		"custom-validation-errors",
 		"standalone-middleware",
 		"framework-errors",
 		"i18n",
-		"file-uploads"
+		"file-uploads",
+		"route-handlers"
 	]
 }

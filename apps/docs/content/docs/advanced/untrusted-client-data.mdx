@@ -1,0 +1,91 @@
+---
+title: Untrusted client data
+description: Know which action values the client controls, and use bind arguments and prevResult safely.
+---
+
+A Server Action is a public HTTP endpoint. Anyone who can load your page can call it with any arguments, without going through your components. TypeScript types and the code that renders the form do not restrict what arrives on the server.
+
+## Who controls what
+
+| Value | Controlled by | Checked by |
+|---|---|---|
+| `parsedInput` | Client | `inputSchema()` |
+| `bindArgsParsedInputs` | Client, even when a Server Component binds them | `bindArgsSchemas()` |
+| `prevResult` | Client | Nothing for Server Actions, [`stateSchema`](/docs/advanced/route-handlers#stateful-actions) for route handlers |
+| `clientInput`, `bindArgsClientInputs` | Client | Nothing |
+| `ctx` | Your middleware | Trusted, as long as your middleware builds it from the session or the database |
+| `metadata` | Your code | Trusted |
+
+**A schema checks the shape of a value, not the right to use it.** `z.string().uuid()` accepts the ID of another user's record. Check permissions separately, against the session.
+
+## Bind arguments
+
+Binding an argument in a Server Component does not keep it on the server. Next.js sends the bound values to the browser in plain text, and the browser sends them back with every call. Next.js encrypts only the variables that an inline `"use server"` function captures from its scope, not the values that you pass to `.bind()`.
+
+So a bound ID needs the same authorization as an ID in the input:
+
+```ts title="src/app/actions.ts"
+export const updateItem = authClient
+	.bindArgsSchemas<[itemId: z.ZodString]>([z.string().uuid()])
+	.inputSchema(z.object({ name: z.string().min(1) }))
+	.useValidated(async ({ bindArgsParsedInputs: [itemId], ctx, next }) => {
+		const item = await db.item.findUnique({ where: { id: itemId } });
+		if (item?.ownerId !== ctx.user.id) {
+			throw new Error("Not your item");
+		}
+		return next();
+	})
+	.action(async ({ parsedInput, bindArgsParsedInputs: [itemId] }) => {
+		await db.item.update({ where: { id: itemId }, data: { name: parsedInput.name } });
+		return { success: true };
+	});
+```
+
+Never bind a secret, or a value that the user must not change, such as a price or a role. Read it on the server inside the action.
+
+## Previous results
+
+The server does not remember the previous result of a [stateful action](/docs/api/safe-action-client#stateaction). React keeps it in the browser and sends it back with the next call, so `prevResult` can contain anything. The Server Action transport does not validate it, so its TypeScript type is not a guarantee either.
+
+| Use of `prevResult` | Safe? |
+|---|---|
+| Show a message, or compare with the last submission in the UI | Yes |
+| Compute a value that the action only returns to the same user | Yes |
+| Save it, or save a state computed from it | No |
+| Decide permissions, prices, rate limits, or completed steps | No |
+
+When the action writes, load the current state from the database and apply only the validated change:
+
+```ts title="src/app/actions.ts"
+// Unsafe: the client chooses the whole layout that you save.
+export const saveLayout = authClient
+	.inputSchema(layoutChangeSchema)
+	.stateAction(async ({ parsedInput, ctx }, { prevResult }) => {
+		const next = layoutReducer(prevResult.data!, parsedInput);
+		await db.layout.save(ctx.user.id, next);
+		return next;
+	});
+
+// Safe: the client chooses only one change, and `layoutChangeSchema` validates it.
+export const saveLayout = authClient
+	.inputSchema(layoutChangeSchema)
+	.stateAction(async ({ parsedInput, ctx }) => {
+		const current = await db.layout.findByUser(ctx.user.id);
+		const next = layoutReducer(current, parsedInput);
+		await db.layout.save(ctx.user.id, next);
+		return next;
+	});
+```
+
+The safe version also keeps the changes that another tab saved in the meantime, because it does not start from the copy that the browser holds.
+
+<Callout>
+**Why does next-safe-action not sign `prevResult`?** A signature proves that the server produced a state, not that the state is still current. A client could send an old signed state again, for example one from before a limit was reached. State that matters belongs in your database or session.
+</Callout>
+
+## See also
+
+- [Middleware](/docs/guides/middleware#when-to-use-usevalidated-vs-use): where to put authorization checks
+- [Bind arguments](/docs/advanced/bind-arguments): define and bind extra arguments
+- [Coordinating mutations](/docs/guides/coordinating-mutations): stateful actions that write
+- [Route handlers](/docs/advanced/route-handlers): the same actions over HTTP

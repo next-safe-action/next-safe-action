@@ -193,7 +193,7 @@ See the [Type narrowing](/docs/guides/hooks#type-narrowing) section for more pat
 <Accordions>
 <Accordion title="Bind args validation errors">
 
-If your action uses `bindArgsSchemas()`, validation errors for bound arguments appear in `validationErrors` as well. They're keyed by the argument position in the tuple:
+Invalid bound arguments do **not** appear in `validationErrors`. The user did not type them, so next-safe-action treats them as an unexpected failure: it passes an `ActionBindArgsValidationError` to `handleServerError`, and the handler's return value becomes `serverError`. The server code does not run.
 
 ```ts
 export const updateItem = authClient
@@ -206,8 +206,13 @@ export const updateItem = authClient
 // Bound with an invalid UUID:
 const boundAction = updateItem.bind(null, "not-a-uuid");
 const result = await boundAction({ name: "test" });
-// result.validationErrors includes bind args errors
+// result.serverError: "Something went wrong while executing the operation."
+// result.validationErrors: undefined
 ```
+
+If the main input is invalid too, the result contains only its `validationErrors`, as described in [Error precedence](/docs/concepts/error-handling#error-precedence).
+
+To read the details on the server, check for the error class in `handleServerError`. See [`ActionBindArgsValidationError`](/docs/api/error-classes#actionbindargsvalidationerror).
 
 See [Bind Arguments](/docs/advanced/bind-arguments) for more details.
 

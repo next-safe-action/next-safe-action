@@ -226,10 +226,6 @@ const action = actionClient
 ```
 
 <Callout>
-`.schema()` is a deprecated alias for `.inputSchema()`. Use `.inputSchema()` instead.
-</Callout>
-
-<Callout>
 `.inputSchema()` cannot be called after `.useValidated()`. TypeScript will report an error if you try.
 </Callout>
 
@@ -300,6 +296,10 @@ const action = actionClient
 // In a component:
 const boundAction = action.bind(null, projectId);
 ```
+
+<Callout type="warn">
+The client can change bound values, even when a Server Component binds them. Check that the user can access the resource. See [Untrusted client data](/docs/advanced/untrusted-client-data#bind-arguments).
+</Callout>
 
 <Callout>
 `.bindArgsSchemas()` cannot be called after `.useValidated()`. TypeScript will report an error if you try.
@@ -379,11 +379,15 @@ Same as `.action()`, but the `serverCodeFn` receives a second argument `utils` w
 <TypeTable
 	type={{
 		"utils.prevResult": {
-			description: "The result of the previous action execution. Empty object {} on first call.",
+			description: "The result of the previous action execution, sent back by the client. Empty object {} on first call.",
 			type: "SafeActionResult<ServerError, Schema, ShapedErrors, Data>",
 		},
 	}}
 />
+
+<Callout type="warn">
+`prevResult` is untrusted client data, and Server Actions do not validate it. Never save it, save a state computed from it, or use it to decide permissions. Load the current state from your database instead. See [Untrusted client data](/docs/advanced/untrusted-client-data#previous-results).
+</Callout>
 
 **Returns:** A `SafeStateActionFn`, a callable async function compatible with `useActionState`.
 

@@ -14,14 +14,28 @@
 - ✅ Input/output validation using multiple validation libraries
 - ✅ Advanced server error handling
 - ✅ Optimistic updates
+- ✅ Expose actions as JSON route handlers, with optional OpenAPI 3.1 generation
 
 ## Documentation
 
 **Explore the documentation for the current stable version of the library on the [next-safe-action website](https://next-safe-action.dev).** ✨
 
-## Migrate from v7 to v8
+## Migrate from v8 to v9
 
-Check out the [v7 to v8 migration guide](https://next-safe-action.dev/docs/migrations/v7-to-v8) to learn how to update your code for v8.
+Check out the [v8 to v9 migration guide](https://next-safe-action.dev/docs/migrations/v8-to-v9) to learn how to update your code for v9. A codemod handles most of the changes:
+
+```bash
+npx @next-safe-action/codemod@latest v9
+```
+
+<!-- beta-only: remove this note before the stable v9 release -->
+> v9 is in beta. Until the stable release, install it with `npm i next-safe-action@beta` and run `npx @next-safe-action/codemod@beta v9`.
+
+## Requirements
+
+- Next.js >= `15.1.0` (App Router)
+- React >= `19.0.0`
+- Node.js >= `18.18`
 
 ## Installation
 
@@ -39,7 +53,10 @@ These amazing people and companies help keep next-safe-action running! ❤️
 
 <p align="center">
   <a href="https://github.com/sponsors/TheEdoRan">
-    <img src="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/sponsors.svg" alt="Sponsors" />
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/next-safe-action-dark.svg" />
+      <img src="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/next-safe-action-light.svg" alt="Sponsors" />
+    </picture>
   </a>
 </p>
 

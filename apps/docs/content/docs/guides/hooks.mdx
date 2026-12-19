@@ -236,6 +236,10 @@ Same as [`useAction`](#return-object) plus:
 |---|---|---|
 | `formAction` | `(input) => void` | Dispatcher for `<form action={formAction}>` pattern |
 
+<Callout type="warn">
+The browser sends `prevResult` back to the server, so a user can change it. Use it for UI feedback, never as the source of data that you save or of permissions. See [Untrusted client data](/docs/advanced/untrusted-client-data#previous-results).
+</Callout>
+
 ### `useAction` vs `useStateAction`
 
 | | `useAction` | `useStateAction` |

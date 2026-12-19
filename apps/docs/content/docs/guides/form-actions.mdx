@@ -116,6 +116,10 @@ export const loginAction = actionClient
 	});
 ```
 
+<Callout type="warn">
+The browser sends `prevResult` back to the server, so a user can change it. Showing it again is fine. Do not save it, and do not use it to count attempts or to check completed steps. See [Untrusted client data](/docs/advanced/untrusted-client-data#previous-results).
+</Callout>
+
 </Step>
 <Step>
 

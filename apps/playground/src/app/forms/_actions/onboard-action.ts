@@ -7,6 +7,8 @@ const schema = z.object({
 	username: z.string().min(3).max(30),
 });
 
+// Bound values go through the browser, so the client can change them. The schemas check only their shape: a real
+// action must also check that the current user can act on `userId`.
 const bindArgsSchemas: [userId: z.ZodUUID, age: z.ZodNumber] = [z.uuid(), z.number().min(18).max(150)];
 
 export const onboardUser = action
