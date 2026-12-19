@@ -39,7 +39,10 @@ These amazing people and companies help keep next-safe-action running! ❤️
 
 <p align="center">
   <a href="https://github.com/sponsors/TheEdoRan">
-    <img src="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/sponsors.svg" alt="Sponsors" />
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/next-safe-action-dark.svg" />
+      <img src="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/next-safe-action-light.svg" alt="Sponsors" />
+    </picture>
   </a>
 </p>
 
