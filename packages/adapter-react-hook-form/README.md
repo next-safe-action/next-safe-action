@@ -1,6 +1,6 @@
 <div align="center">
   <img src="https://raw.githubusercontent.com/next-safe-action/next-safe-action/main/assets/logo.png" alt="next-safe-action logo" width="36" height="36">
-  <a href="https://github.com/next-safe-action/next-safe-action/packages/adapter-react-hook-form"><h1>adapter-react-hook-form</h1></a>
+  <a href="https://github.com/next-safe-action/next-safe-action/tree/main/packages/adapter-react-hook-form"><h1>adapter-react-hook-form</h1></a>
 </div>
 
 This adapter offers a way to seamlessly integrate [next-safe-action](https://github.com/next-safe-action/next-safe-action) with [react-hook-form](https://github.com/react-hook-form/react-hook-form).
