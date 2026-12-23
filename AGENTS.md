@@ -19,23 +19,23 @@ next-safe-action is a TypeScript library for type-safe, validated Next.js Server
 
 | Category | Technology | Version |
 |---|---|---|
-| Language | TypeScript | ^6.0.3 |
-| Runtime | Node.js | >=18.17 |
-| Package manager | pnpm (with catalogs) | 11.7.0 |
-| Framework | Next.js | ^16.4.6 |
+| Language | TypeScript | ^7.1.2 |
+| Runtime | Node.js | >=18.17 for the published packages, 26 for development and CI (`.node-version`) |
+| Package manager | pnpm (with catalogs) | 11.29.1 |
+| Framework | Next.js | ^16.5.3 |
 | UI library | React | ^19 |
-| Monorepo orchestration | Turborepo | ^2.10.10 |
-| Bundler | tsdown (Rolldown + Oxc) | ^0.22.14 |
-| Test framework | Vitest | ^4.1.10 |
-| Browser test framework | Playwright (Chromium) | 1.61.1 |
-| Formatter | Oxfmt | ^0.63.0 |
-| Linter | Oxlint (type-aware) | ^1.74.0 |
-| Validation | Zod ^4.4.3, Yup ^1.7.1, Valibot ^1.6.0 in the docs app only (Standard Schema v1) | - |
+| Monorepo orchestration | Turborepo | ^2.11.17 |
+| Bundler | tsdown (Rolldown + Oxc) | ^0.23.11 |
+| Test framework | Vitest | ^5.1.2 |
+| Browser test framework | Playwright (Chromium) | 1.66.1 |
+| Formatter | Oxfmt | ^0.84.0 |
+| Linter | Oxlint (type-aware) | ^1.99.0 |
+| Validation | Zod ^4.6.7, Yup ^1.7.1, Valibot ^1.6.0 in the docs app only (Standard Schema v1) | - |
 | CSS framework | Tailwind CSS v4 | ^4 |
-| Component library | shadcn/ui (Radix UI + CVA) | ^4.16.2 |
-| Docs framework | Fumadocs (core + MDX + UI) | ^16.14.3 |
-| Forms | react-hook-form + @hookform/resolvers | ^7.85.0 / ^5.7.1 |
-| Data fetching | TanStack Query (React Query) | ^5.101.4 |
+| Component library | shadcn/ui (Radix UI + CVA) | ^4.24.1 |
+| Docs framework | Fumadocs (core + UI, MDX) | ^17.0.4, ^16.1.6 |
+| Forms | react-hook-form + @hookform/resolvers | ^7.94.0 / ^7.0.25 |
+| Data fetching | TanStack Query (React Query) | ^5.108.9 |
 | Versioning | Changesets | ^2.31.1 |
 
 ## Commands

@@ -7,6 +7,7 @@
 		"suspicious": "warn"
 	},
 	"rules": {
+		"react/refs": "warn",
 		"typescript/consistent-type-imports": "error",
 		"typescript/no-unsafe-type-assertion": "off",
 		"unicorn/require-module-specifiers": "off"
@@ -16,6 +17,18 @@
 			"files": ["src/__tests__/**/*.ts"],
 			"rules": {
 				"eslint/no-shadow": "off"
+			}
+		},
+		{
+			"files": ["src/__tests__/types/**/*.test-d.ts"],
+			"rules": {
+				"typescript/no-meaningless-void-operator": "off"
+			}
+		},
+		{
+			"files": ["src/__tests__/**/*.tsx"],
+			"rules": {
+				"react/refs": "off"
 			}
 		}
 	]

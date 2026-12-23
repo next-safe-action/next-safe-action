@@ -12,14 +12,13 @@ export default async function Page(props: { params: Promise<{ slug: string[] }> 
 	const page = source.getPage(params.slug);
 	if (!page) notFound();
 
-	const sponsors = await fetchSponsors();
-	const MDXContent = page.data.body;
+	const [sponsors, { body: MDXContent, toc }] = await Promise.all([fetchSponsors(), page.data.load()]);
 	const markdownUrl = `${page.url}.md`;
 	const githubUrl = `https://github.com/next-safe-action/next-safe-action/blob/main/apps/docs/content/docs/${page.path}`;
 
 	return (
 		<DocsPage
-			toc={page.data.toc}
+			toc={toc}
 			tableOfContent={{ footer: <DocsSponsors sponsors={sponsors} className="mt-8" /> }}
 			breadcrumb={{ enabled: true }}
 			footer={{ enabled: true }}

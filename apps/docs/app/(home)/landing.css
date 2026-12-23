@@ -16,10 +16,10 @@ html.dark:has(.landing) {
 .landing-layout {
 	--fd-layout-width: 100%;
 }
-.landing-layout #nd-nav > div {
+.landing-layout #nd-nav > nav {
 	background: var(--color-fd-background);
 }
-.landing-layout #nd-nav nav {
+.landing-layout #nd-nav nav > :first-child {
 	padding-inline: 18px;
 }
 .landing-layout #nd-nav li a {
@@ -29,21 +29,21 @@ html.dark:has(.landing) {
 .landing-layout #nd-nav [data-theme-toggle] {
 	flex: none;
 }
-.landing-layout #nd-nav nav > a:first-child {
+.landing-layout #nd-nav nav > :first-child > a:first-child {
 	white-space: nowrap;
 }
 @media (max-width: 379px) {
-	.landing-layout #nd-nav nav {
+	.landing-layout #nd-nav nav > :first-child {
 		padding-inline: 12px 18px;
 	}
-	.landing-layout #nd-nav nav > a:first-child {
+	.landing-layout #nd-nav nav > :first-child > a:first-child {
 		gap: 7px;
 		font-size: 14px;
 	}
 }
 /* The links do not fit next to the name of the library here, so only the logo stays visible. */
 @media (min-width: 640px) and (max-width: 859px) {
-	.landing-layout #nd-nav nav > a:first-child {
+	.landing-layout #nd-nav nav > :first-child > a:first-child {
 		flex: none;
 		font-size: 0;
 	}
@@ -60,12 +60,12 @@ html.dark:has(.landing) {
 	gap: 16px;
 }
 @media (min-width: 640px) {
-	.landing-layout #nd-nav nav {
+	.landing-layout #nd-nav nav > :first-child {
 		padding-inline: 24px;
 	}
 }
 @media (min-width: 1120px) {
-	.landing-layout #nd-nav nav {
+	.landing-layout #nd-nav nav > :first-child {
 		padding-inline: max(64px, 50vw - 600px);
 	}
 }

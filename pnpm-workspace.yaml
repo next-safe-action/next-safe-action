@@ -3,30 +3,28 @@ packages:
   - apps/*
 
 catalog:
-  "@hookform/resolvers": ^5.7.1
-  "@tanstack/react-query": ^5.101.4
+  "@hookform/resolvers": ^7.0.25
+  "@tanstack/react-query": ^5.108.9
   "@tailwindcss/postcss": ^4
   "@testing-library/dom": ^10
   "@testing-library/react": ^16
-  "@types/node": ^24
+  "@types/node": ^26
   "@types/react": ^19
   "@types/react-dom": ^19
-  jsdom: ^30
-  next: ^16.4.6
-  oxfmt: ^0.63.0
-  # oxlint is pinned: 1.75.0+ requires oxlint-tsgolint 7.x, which is the TypeScript 7 line.
-  # Unpin both once the repo moves to TypeScript 7.
-  oxlint: 1.74.0
-  oxlint-tsgolint: ^0.25.0
+  jsdom: ^31
+  next: ^16.5.3
+  oxfmt: ^0.84.0
+  oxlint: ^1.99.0
+  oxlint-tsgolint: ^7.1.2000
   react: ^19
   react-dom: ^19
-  react-hook-form: ^7.85.0
+  react-hook-form: ^7.94.0
   tailwindcss: ^4
-  tsdown: ^0.22.14
-  typescript: ^6.0.3
-  vitest: ^4.1.10
+  tsdown: ^0.23.11
+  typescript: ^7.1.2
+  vitest: ^5.1.2
   yup: ^1.7.1
-  zod: ^4.4.3
+  zod: ^4.6.7
 allowBuilds:
   esbuild: true
   msw: true

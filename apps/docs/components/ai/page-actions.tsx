@@ -58,7 +58,8 @@ export function ViewOptions({
 	markdownUrl,
 	githubUrl,
 	...props
-}: ComponentProps<typeof PopoverTrigger> & {
+}: Omit<ComponentProps<typeof PopoverTrigger>, "className"> & {
+	className?: string;
 	markdownUrl: string;
 	githubUrl: string;
 }) {
@@ -112,7 +113,7 @@ export function ViewOptions({
 				{...props}
 				className={cn(
 					buttonVariants({ color: "secondary", size: "sm" }),
-					"gap-2 data-[state=open]:bg-fd-accent data-[state=open]:text-fd-accent-foreground",
+					"gap-2 data-popup-open:bg-fd-accent data-popup-open:text-fd-accent-foreground",
 					props.className
 				)}
 			>
