@@ -1,0 +1,526 @@
+---
+title: Neon
+description: Learn how to use Neon Auth, the Neon Data API and Postgres transactions in type-safe server actions.
+---
+
+next-safe-action has a first-party adapter for [Neon](https://neon.com), the serverless Postgres platform. It provides two middleware functions:
+
+- `neonAuth()` reads the [Neon Auth](https://neon.com/docs/auth/overview) session, blocks signed out users, and adds the typed `user` and `session` to the action context.
+- `neonDataApi()` adds a [Data API](https://neon.com/docs/data-api/overview) client that runs every query as the signed in user, so Postgres enforces your Row-Level Security policies.
+
+You can use one without the other. This guide also covers [transactions](#transactions) and [database errors](#database-errors) with the Neon serverless driver, which need no adapter.
+
+<Callout>
+Neon's documentation also calls Neon Auth **Managed Better Auth**. If you host [Better Auth](https://www.better-auth.com) yourself, use the [Better Auth adapter](/docs/integrations/better-auth) instead, also when its database is on Neon.
+</Callout>
+
+## Installation
+
+```package-install
+next-safe-action @neon/auth @next-safe-action/adapter-neon
+```
+
+The adapter needs Next.js 16 or later, because `@neon/auth` does.
+
+## Quick start
+
+<Steps>
+<Step>
+
+### Set up Neon Auth
+
+Enable Auth for your project in the Neon Console, then copy the Auth URL to your environment variables. Neon doesn't create the cookie secret: generate one of at least 32 characters with `openssl rand -base64 32`.
+
+```bash title=".env.local"
+NEON_AUTH_BASE_URL="https://ep-xxx.neonauth.us-east-1.aws.neon.tech/neondb/auth"
+NEON_AUTH_COOKIE_SECRET="your-secret"
+```
+
+Create the server instance:
+
+```ts title="src/lib/auth.ts"
+import { createNeonAuth } from "@neon/auth/next/server";
+
+export const auth = createNeonAuth({
+	baseUrl: process.env.NEON_AUTH_BASE_URL!,
+	cookies: {
+		secret: process.env.NEON_AUTH_COOKIE_SECRET!,
+	},
+});
+```
+
+And the route handler that the sign in and sign up requests of the browser go through:
+
+```ts title="src/app/api/auth/[...path]/route.ts"
+import { auth } from "@/lib/auth";
+
+export const { GET, POST, PUT, PATCH, DELETE } = auth.handler();
+```
+
+The [Neon Auth quick start](https://neon.com/docs/auth/quick-start/nextjs-api-only) explains how to build the sign in page and how to protect pages.
+
+</Step>
+<Step>
+
+### Create an authenticated action client
+
+```ts title="src/lib/safe-action.ts"
+import { neonAuth } from "@next-safe-action/adapter-neon";
+import { createSafeActionClient } from "next-safe-action";
+import { auth } from "./auth";
+
+// Public action client (no auth required)
+export const actionClient = createSafeActionClient();
+
+// Authenticated action client
+export const authClient = actionClient.use(neonAuth(auth));
+```
+
+</Step>
+<Step>
+
+### Allow `unauthorized()`
+
+`neonAuth()` calls `unauthorized()` from `next/navigation` when the user is signed out. Next.js requires a flag for it:
+
+```ts title="next.config.ts"
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+	experimental: {
+		authInterrupts: true,
+	},
+};
+
+export default nextConfig;
+```
+
+The response has a 401 status and renders your nearest `unauthorized.tsx` file. See [framework errors](/docs/advanced/framework-errors) for how hooks handle it, or [redirect to your sign in page](#redirect-to-the-sign-in-page) instead.
+
+</Step>
+<Step>
+
+### Use it in your actions
+
+This action writes to Postgres with the [Neon serverless driver](https://neon.com/docs/serverless/serverless-driver) (`npm i @neondatabase/serverless`). An ORM works the same way.
+
+```ts title="src/lib/db.ts"
+import { neon } from "@neondatabase/serverless";
+
+export const sql = neon(process.env.DATABASE_URL!);
+```
+
+```ts title="src/app/actions.ts"
+"use server";
+
+import { z } from "zod";
+import { sql } from "@/lib/db";
+import { authClient } from "@/lib/safe-action";
+
+export const createNote = authClient
+	.inputSchema(z.object({ title: z.string().min(1).max(200) }))
+	.action(async ({ parsedInput, ctx }) => {
+		const [note] = await sql`
+			INSERT INTO notes (title, user_id)
+			VALUES (${parsedInput.title}, ${ctx.auth.user.id})
+			RETURNING id, title
+		`;
+
+		return note;
+	});
+```
+
+<Callout type="warn">
+The default role of a Neon connection string owns the tables and bypasses Row-Level Security. In these queries, always take the user from `ctx.auth`, never from the input, and filter by it. With the [Data API](#data-api) Postgres does this for you.
+</Callout>
+
+</Step>
+</Steps>
+
+## How `neonAuth()` works
+
+1. **Reads the session** with `auth.getSession()`.
+2. **Blocks signed out users** by calling `unauthorized()`.
+3. **Adds typed context** by passing `{ auth: { user, session } }` to `next()`.
+
+Neon Auth returns its failures instead of throwing them. The adapter tells two cases apart:
+
+| Neon Auth answers with | What happens |
+|---|---|
+| No session | The user is signed out: `unauthorized()`, or `authData: null` in [`authorize`](#custom-authorization-with-authorize) |
+| A failure, such as an outage of the auth server | The middleware throws, and the error goes through [`handleServerError`](/docs/concepts/error-handling) |
+
+So an outage doesn't send your users to the sign in page. The original error of the SDK is in the `cause` of the one you receive:
+
+```ts title="src/lib/safe-action.ts"
+export const actionClient = createSafeActionClient({
+	handleServerError: (error) => {
+		console.error(error.message, error.cause);
+		return "Something went wrong, please try again.";
+	},
+});
+```
+
+### Sensitive actions
+
+Neon Auth caches the session in a signed cookie for 5 minutes, so an action doesn't need a request to the auth server while it's valid. The route handler renews it, and so does the [Neon Auth proxy](https://neon.com/docs/auth/reference/nextjs-server) if you add it to your app. The other side of the cache is that a revoked session, or a role that you removed, can still count for that long.
+
+Pass `disableCookieCache` to ask the auth server every time. It costs a request per action, so use it for the actions that need it:
+
+```ts title="src/lib/safe-action.ts"
+export const sensitiveClient = actionClient.use(neonAuth(auth, { disableCookieCache: true }));
+```
+
+You can also change how long the cookie lasts for the whole app, with the `cookies.sessionDataTtl` option of `createNeonAuth()`.
+
+## Custom authorization with `authorize`
+
+Pass an `authorize` callback to replace the default flow. It receives the session, already fetched, or `null` when the user is signed out.
+
+### Role-based access
+
+Neon Auth users have a `role`, but the types of the SDK don't always declare it, depending on your package manager. This check works either way:
+
+```ts title="src/lib/safe-action.ts"
+import { neonAuth } from "@next-safe-action/adapter-neon";
+import { forbidden, unauthorized } from "next/navigation";
+import { auth } from "./auth";
+
+export const adminClient = actionClient.use(
+	neonAuth(auth, {
+		disableCookieCache: true,
+		authorize: ({ authData, next }) => {
+			if (!authData) {
+				unauthorized();
+			}
+
+			if (!("role" in authData.user) || authData.user.role !== "admin") {
+				forbidden();
+			}
+
+			return next({ ctx: { auth: authData } });
+		},
+	})
+);
+```
+
+### Redirect to the sign in page
+
+```ts title="src/lib/safe-action.ts"
+import { neonAuth } from "@next-safe-action/adapter-neon";
+import { redirect } from "next/navigation";
+import { auth } from "./auth";
+
+export const authClient = actionClient.use(
+	neonAuth(auth, {
+		authorize: ({ authData, next }) => {
+			if (!authData) {
+				redirect("/auth/sign-in");
+			}
+
+			return next({ ctx: { auth: authData } });
+		},
+	})
+);
+```
+
+### `authorize` callback parameters
+
+<TypeTable
+	type={{
+		authData: {
+			description: "The signed in user and their session, or null if the user is signed out.",
+			type: "{ user: User; session: Session } | null",
+		},
+		ctx: {
+			description: "The current action context from preceding middleware.",
+			type: "object",
+		},
+		next: {
+			description: "Call this to continue the middleware chain. Pass { ctx } to inject context.",
+			type: "<C extends object>(opts?: { ctx?: C }) => Promise<MiddlewareResult<any, C>>",
+		},
+	}}
+/>
+
+## Data API
+
+The [Neon Data API](https://neon.com/docs/data-api/overview) is a REST interface for your database. `neonDataApi()` adds a client for it to the context, which sends the token of the signed in user with every query. Postgres then applies your Row-Level Security policies, so an action can't read or change the rows of another user, even when you forget a `WHERE`.
+
+<Steps>
+<Step>
+
+### Install the client
+
+```package-install
+@neon/postgrest-js
+```
+
+</Step>
+<Step>
+
+### Enable the Data API
+
+In the Neon Console, enable the Data API with Neon Auth as its authentication provider, then copy its URL:
+
+```bash title=".env.local"
+NEON_DATA_API_URL="https://ep-xxx.apirest.us-east-1.aws.neon.tech/neondb/rest/v1"
+```
+
+</Step>
+<Step>
+
+### Protect the table
+
+Signed in users query the database with the `authenticated` role, and `auth.user_id()` returns their id:
+
+```sql
+CREATE TABLE notes (
+	id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	user_id text NOT NULL DEFAULT auth.user_id(),
+	title text NOT NULL,
+	UNIQUE (user_id, title)
+);
+
+ALTER TABLE notes ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY own_notes ON notes FOR ALL TO authenticated
+	USING (auth.user_id() = user_id)
+	WITH CHECK (auth.user_id() = user_id);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON notes TO authenticated;
+```
+
+<Callout type="warn">
+Enable Row-Level Security on every table that the `authenticated` role can access. Without it, every signed in user can see all of its rows.
+</Callout>
+
+<Callout>
+Row-Level Security doesn't apply to unique constraints. If `title` alone were unique, a user could find out that someone else already has a note with that title. This is why the constraint includes `user_id`.
+</Callout>
+
+The Data API doesn't notice schema changes by itself: click **Refresh schema cache** on its page in the Neon Console after each one.
+
+</Step>
+<Step>
+
+### Generate the types
+
+The generator is in Neon's previous SDK package, and its output works with the new one. It needs the connection string of the database:
+
+```bash
+npx @neondatabase/neon-js gen-types --db-url "$DATABASE_URL" --output src/lib/database.ts
+```
+
+</Step>
+<Step>
+
+### Add it to an action client
+
+```ts title="src/lib/safe-action.ts"
+import { neonAuth } from "@next-safe-action/adapter-neon";
+import { neonDataApi } from "@next-safe-action/adapter-neon/data-api";
+import { createSafeActionClient } from "next-safe-action";
+import { auth } from "./auth";
+import type { Database } from "./database";
+
+export const actionClient = createSafeActionClient();
+
+export const authClient = actionClient.use(neonAuth(auth));
+
+export const dataClient = authClient.use(
+	neonDataApi<Database>(auth, { dataApiUrl: process.env.NEON_DATA_API_URL! })
+);
+```
+
+`ctx.dataApi` is now typed by your schema. The database sets the owner of the note, so the action doesn't have to:
+
+```ts title="src/app/actions.ts"
+"use server";
+
+import { z } from "zod";
+import { dataClient } from "@/lib/safe-action";
+
+export const createNote = dataClient
+	.inputSchema(z.object({ title: z.string().min(1).max(200) }))
+	.action(async ({ parsedInput, ctx }) => {
+		const { data, error } = await ctx.dataApi
+			.from("notes")
+			.insert({ title: parsedInput.title })
+			.select("id, title")
+			.single();
+
+		if (error) {
+			throw new Error("Could not create the note", { cause: error });
+		}
+
+		return data;
+	});
+```
+
+</Step>
+</Steps>
+
+<Callout type="warn">
+Data API queries don't throw: they return their failures in `error`. An action that ignores it reports a success to the client.
+</Callout>
+
+The middleware requests a new token once per action, before your code runs. If the user is signed out, or their session was revoked, it calls `unauthorized()`, also without `neonAuth()` before it. If Neon Auth fails, it throws. Add it only to the clients that need it, because the token costs a request.
+
+It takes the same options as `NeonPostgrestClient`. For a schema other than `public`, pass it both as a type and as a value:
+
+```ts
+neonDataApi<Database, "app">(auth, {
+	dataApiUrl: process.env.NEON_DATA_API_URL!,
+	options: { db: { schema: "app" } },
+});
+```
+
+## Transactions
+
+Use a transaction when an action makes more than one write, so that they all succeed or all fail. Which one depends on whether a query needs the result of another.
+
+### All the queries are known in advance
+
+`sql.transaction()` sends them in a single HTTP request, which is the fastest option:
+
+```ts title="src/app/actions.ts"
+export const createProject = authClient
+	.inputSchema(z.object({ id: z.uuid(), name: z.string().min(1) }))
+	.action(async ({ parsedInput: { id, name }, ctx }) => {
+		await sql.transaction([
+			sql`INSERT INTO projects (id, name) VALUES (${id}, ${name})`,
+			sql`INSERT INTO project_members (project_id, user_id, role) VALUES (${id}, ${ctx.auth.user.id}, 'owner')`,
+		]);
+
+		return { id };
+	});
+```
+
+### A query depends on another one
+
+This needs an interactive transaction, and so a WebSocket connection. Create the `Pool` inside of the action and close it when the request ends, because a connection can't outlive the request in a serverless environment. It needs the `WebSocket` global, which Node.js has since version 22: with an older one, [set `neonConfig.webSocketConstructor`](https://neon.com/docs/serverless/serverless-driver).
+
+```ts title="src/app/actions.ts"
+"use server";
+
+import { Pool } from "@neondatabase/serverless";
+import { returnServerError } from "next-safe-action";
+import { after } from "next/server";
+import { z } from "zod";
+import { authClient } from "@/lib/safe-action";
+
+export const spendCredits = authClient
+	.inputSchema(z.object({ amount: z.number().int().positive() }))
+	.action(async ({ parsedInput: { amount }, ctx }) => {
+		const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+		after(() => pool.end());
+
+		const client = await pool.connect();
+		// Without a listener, a dropped connection crashes the process. The running query still fails.
+		client.on("error", console.error);
+
+		try {
+			await client.query("BEGIN");
+
+			// FOR UPDATE makes concurrent calls wait, so the same credits can't be spent twice.
+			const { rows } = await client.query("SELECT credits FROM accounts WHERE user_id = $1 FOR UPDATE", [
+				ctx.auth.user.id,
+			]);
+
+			if (!rows[0] || rows[0].credits < amount) {
+				returnServerError("Not enough credits");
+			}
+
+			await client.query("UPDATE accounts SET credits = credits - $1 WHERE user_id = $2", [amount, ctx.auth.user.id]);
+			await client.query("COMMIT");
+
+			return { credits: rows[0].credits - amount };
+		} catch (error) {
+			// If the connection is gone, this fails too, but Postgres has already rolled back.
+			await client.query("ROLLBACK").catch(() => {});
+			throw error;
+		} finally {
+			client.release();
+		}
+	});
+```
+
+[`returnServerError()`](/docs/concepts/error-handling) throws, so the `catch` block rolls the transaction back before the message gets to the client.
+
+### With Drizzle
+
+The `drizzle-orm/neon-http` driver has the same limit: `db.batch([...])` works, while `db.transaction()` throws an error. For interactive transactions use `drizzle-orm/neon-serverless`, with a `Pool` that you create and close as above.
+
+The Data API runs each query in its own transaction. To make more than one write atomic, put them in a Postgres function and call it with `ctx.dataApi.rpc()`.
+
+## Database errors
+
+Some database errors are expected, such as a note that already exists. Turn them into a [validation error](/docs/concepts/input-validation) or a [server error](/docs/concepts/error-handling) that the user can act on, and let the others go through `handleServerError`. Postgres identifies them by [code](https://www.postgresql.org/docs/current/errcodes-appendix.html): `23505` is a unique violation.
+
+With `sql`, the error is an instance of `NeonDbError`. With a `Pool`, it's a `DatabaseError`, also from `@neondatabase/serverless`, with the same `code`.
+
+```ts title="src/app/actions.ts"
+"use server";
+
+import { NeonDbError } from "@neondatabase/serverless";
+import { returnValidationErrors } from "next-safe-action";
+import { z } from "zod";
+import { sql } from "@/lib/db";
+import { authClient } from "@/lib/safe-action";
+
+const schema = z.object({ title: z.string().min(1).max(200) });
+
+export const createNote = authClient.inputSchema(schema).action(async ({ parsedInput, ctx }) => {
+	try {
+		await sql`INSERT INTO notes (title, user_id) VALUES (${parsedInput.title}, ${ctx.auth.user.id})`;
+	} catch (error) {
+		if (error instanceof NeonDbError && error.code === "23505") {
+			returnValidationErrors(schema, { title: { _errors: ["You already have a note with this title"] } });
+		}
+
+		throw error;
+	}
+});
+```
+
+With the Data API, the same code is in `error.code`:
+
+```ts
+const { error } = await ctx.dataApi.from("notes").insert({ title: parsedInput.title });
+
+if (error?.code === "23505") {
+	returnValidationErrors(schema, { title: { _errors: ["You already have a note with this title"] } });
+}
+
+if (error) {
+	throw new Error("Could not create the note", { cause: error });
+}
+```
+
+## Package entry points
+
+| Entry point | Exports | Environment |
+|---|---|---|
+| `@next-safe-action/adapter-neon` | `neonAuth` | Server |
+| `@next-safe-action/adapter-neon/data-api` | `neonDataApi` | Server |
+
+### Exported types
+
+| Type | Entry point | Description |
+|---|---|---|
+| `NeonAuthData` | main | The signed in user and their session: `{ user, session }` |
+| `NeonAuthContext` | main | The context shape added by `neonAuth()`: `{ auth: NeonAuthData }` |
+| `AuthorizeFn<NextCtx, Ctx>` | main | The `authorize` callback signature |
+| `NeonAuthSessionOpts` | main | The options that don't change the context: `disableCookieCache` |
+| `NeonAuthOpts<NextCtx, Ctx>` | main | The options with an `authorize` callback |
+| `NeonDataApiContext<Database, SchemaName>` | `data-api` | The context shape added by `neonDataApi()`: `{ dataApi: NeonPostgrestClient }` |
+
+---
+
+## See also
+
+- [Middleware guide](/docs/guides/middleware): how middleware and context chaining work
+- [Error handling](/docs/concepts/error-handling): `handleServerError`, `returnServerError()` and validation errors
+- [Framework errors](/docs/advanced/framework-errors): handling `unauthorized()`, `redirect()`, and other navigation functions
+- [Better Auth integration](/docs/integrations/better-auth): sibling adapter for a Better Auth instance that you host

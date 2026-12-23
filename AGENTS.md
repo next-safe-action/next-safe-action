@@ -5,7 +5,7 @@ next-safe-action is a TypeScript library for type-safe, validated Next.js Server
 ## Layout
 
 - `packages/next-safe-action`: core library. Entry points: `.` (server), `./hooks`, `./stateful-hooks`
-- `packages/adapter-*`: adapters for react-hook-form, TanStack Query and Better Auth
+- `packages/adapter-*`: adapters for react-hook-form, TanStack Query, Better Auth and Neon
 - `apps/playground`: Next.js app for manual testing and Playwright flows
 - `apps/docs`: Fumadocs site, with content in `content/docs/` and the landing page in `app/(home)/`
 
