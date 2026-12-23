@@ -1720,3 +1720,209 @@ describe("useOptimisticStateAction revalidation ordering", () => {
 		expect(result.current.result.data).toEqual(["a", "y"]);
 	});
 });
+
+// ─── Queues that end without data ────────────────────────────────────────────
+
+/**
+ * React commits only the LAST result of a queue. When that one carries no `data`, the successes
+ * before it never commit at all, so the visible base has to come from the value they left behind
+ * for the server instead. Settling one dispatch at a time cannot show this: each success then
+ * commits on its own, before the failure is even sent.
+ */
+describe("useOptimisticStateAction queue ending without data", () => {
+	type QueueOptions = { currentState?: Item[]; strict?: boolean };
+
+	/** Every dispatch waits for `settleNext`; the input decides the outcome. */
+	function setupQueue({ currentState = seedA, strict = false }: QueueOptions = {}) {
+		const waiting: Array<() => void> = [];
+		const frames: Item[][] = [];
+		const action = vi.fn<TestStateActionFn>(async (prevResult, input) => {
+			await new Promise<void>((resolve) => waiting.push(resolve));
+			switch (input) {
+				case "serverError":
+					return { serverError: "boom" };
+				case "validationErrors":
+					return { validationErrors: { formErrors: ["nope"] } };
+				case "noData":
+					return {};
+				case "navigation":
+					throw createRedirectError();
+				case "throw":
+					throw new Error("kaboom");
+				default:
+					return { data: [...(prevResult.data ?? []), input] };
+			}
+		});
+
+		const hook = renderHook(
+			(props: { currentState: Item[] }) => {
+				const value = useOptimisticStateAction(action, { currentState: props.currentState, updateFn: appendFn });
+				// Committed frames only, so an intermediate wrong value cannot hide between two asserts.
+				React.useLayoutEffect(() => {
+					frames.push(value.optimisticState);
+				});
+				return value;
+			},
+			{ initialProps: { currentState }, wrapper: strict ? React.StrictMode : undefined }
+		);
+
+		return {
+			...hook,
+			action,
+			frames,
+			execute: (...inputs: Item[]) =>
+				act(async () => {
+					for (const input of inputs) hook.result.current.execute(input);
+				}),
+			settleNext: async () => {
+				await act(async () => {
+					waiting.shift()!();
+				});
+				await flushHookTimers();
+			},
+		};
+	}
+
+	test.each(["serverError", "validationErrors", "navigation", "noData"])(
+		"keeps an earlier success when the last dispatch ends with %s",
+		async (outcome) => {
+			const queue = setupQueue();
+
+			await queue.execute("b", outcome);
+			await queue.settleNext();
+			// "b" is confirmed, but both payloads are still attached: advancing the base here would
+			// render "b" twice.
+			expect(queue.result.current.optimisticState).toEqual(["a", "b", outcome]);
+
+			await queue.settleNext();
+			expect(queue.result.current.optimisticState).toEqual(["a", "b"]);
+
+			// Each change shows once, and "b" never leaves the screen on the way.
+			expect(new Set(queue.frames.map((frame) => frame.join()))).toEqual(new Set(["a", `a,b,${outcome}`, "a,b"]));
+
+			// It is the hook's confirmed value now, not a one-frame fix.
+			await act(async () => queue.rerender({ currentState: seedA }));
+			expect(queue.result.current.optimisticState).toEqual(["a", "b"]);
+			await queue.execute("c");
+			expect(queue.result.current.optimisticState).toEqual(["a", "b", "c"]);
+			await queue.settleNext();
+			expect(queue.result.current.optimisticState).toEqual(["a", "b", "c"]);
+		}
+	);
+
+	test("keeps every earlier success across several trailing failures", async () => {
+		const queue = setupQueue();
+
+		await queue.execute("b", "serverError", "c", "validationErrors", "serverError");
+		for (let i = 0; i < 5; i++) await queue.settleNext();
+
+		expect(queue.result.current.optimisticState).toEqual(["a", "b", "c"]);
+	});
+
+	test("a queue where every dispatch fails still rolls back to the starting state", async () => {
+		const queue = setupQueue();
+
+		await queue.execute("serverError", "validationErrors");
+		await queue.settleNext();
+		await queue.settleNext();
+
+		expect(queue.result.current.optimisticState).toEqual(["a"]);
+	});
+
+	test("behaves the same under StrictMode", async () => {
+		const queue = setupQueue({ strict: true });
+
+		await queue.execute("b", "serverError");
+		await queue.settleNext();
+		await queue.settleNext();
+
+		expect(queue.result.current.optimisticState).toEqual(["a", "b"]);
+	});
+
+	// The payload is newer than "b"'s write, whether it carries it or not.
+	test("a currentState that lands after the last success wins over that success", async () => {
+		const queue = setupQueue();
+
+		await queue.execute("b", "serverError");
+		await queue.settleNext();
+		await act(async () => queue.rerender({ currentState: serverTruth }));
+		expect(queue.result.current.optimisticState).toEqual(["server", "serverError"]);
+
+		await queue.settleNext();
+		expect(queue.result.current.optimisticState).toEqual(["server"]);
+	});
+
+	// The payload was rendered before "b" wrote, so "b"'s data is newer, exactly as it is when "b" is
+	// the last dispatch of its queue.
+	test("a currentState that lands before the success settles loses to its data", async () => {
+		const queue = setupQueue();
+
+		await queue.execute("b", "serverError");
+		await act(async () => queue.rerender({ currentState: serverTruth }));
+		await queue.settleNext();
+		await queue.settleNext();
+
+		expect(queue.result.current.optimisticState).toEqual(["a", "b"]);
+	});
+
+	test("a reset mid-queue discards the success that settled before it", async () => {
+		const queue = setupQueue();
+
+		await queue.execute("b", "serverError");
+		await queue.settleNext();
+		await act(async () => queue.result.current.reset());
+		await flushHookTimers();
+		expect(queue.result.current.optimisticState).toEqual(["a"]);
+
+		await queue.settleNext();
+		expect(queue.result.current.optimisticState).toEqual(["a"]);
+
+		await queue.execute("c", "serverError");
+		await queue.settleNext();
+		await queue.settleNext();
+		expect(queue.result.current.optimisticState).toEqual(["a", "c"]);
+	});
+
+	// The committed result still belongs to "x" until the new queue drains. The first settle used to
+	// lift the guard that hides it, and any re-render after that folded the queue over "x".
+	test("a result discarded by reset does not resurface while a later queue drains", async () => {
+		const queue = setupQueue();
+
+		await queue.execute("x");
+		await queue.settleNext();
+		await act(async () => queue.result.current.reset());
+		await flushHookTimers();
+
+		await queue.execute("y", "z");
+		await queue.settleNext();
+		await act(async () => queue.rerender({ currentState: seedA }));
+		const midQueue = queue.result.current.optimisticState;
+		await queue.settleNext();
+
+		expect(midQueue).toEqual(["a", "y", "z"]);
+		expect(queue.result.current.optimisticState).toEqual(["a", "y", "z"]);
+	});
+
+	// A new dispatch right behind the drain, before React has committed it.
+	test("a dispatch made as the queue drains does not drop or repeat the earlier success", async () => {
+		const queue = setupQueue();
+
+		await queue.execute("b", "serverError");
+		await queue.settleNext();
+
+		let last!: Promise<unknown>;
+		await act(async () => {
+			last = queue.action.mock.results[1]!.value as Promise<unknown>;
+			void last.then(() => queue.result.current.execute("c"));
+		});
+		await queue.settleNext();
+		await queue.settleNext();
+
+		expect(queue.result.current.optimisticState).toEqual(["a", "b", "c"]);
+		for (const frame of queue.frames.slice(1)) {
+			expect(frame.filter((item) => item === "b").length).toBeLessThanOrEqual(1);
+		}
+		const firstWithB = queue.frames.findIndex((frame) => frame.includes("b"));
+		expect(queue.frames.slice(firstWithB).every((frame) => frame.includes("b"))).toBe(true);
+	});
+});

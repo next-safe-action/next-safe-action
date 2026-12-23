@@ -629,6 +629,8 @@ export const useOptimisticStateAction = <
 	//                         React withholds that commit until the whole queue drains and drops
 	//                         every optimistic payload in the same commit, so a base derived from
 	//                         it can never double-apply a payload that is still attached.
+	//                         That commit carries only the LAST result of the queue. When it has no
+	//                         `data`, this catches up from `lastServerDataRef` instead.
 	//   `lastServerDataRef` — what the SERVER GETS. Advances the moment a dispatch settles, before
 	//                         any commit, because the next queued dispatch runs immediately and
 	//                         needs its predecessor's domain state.
@@ -727,7 +729,8 @@ export const useOptimisticStateAction = <
 				// one's.
 				ignoreCommittedDataRef.current = false;
 
-				// Feeds `resolvePrevResult` only, never the visible base. The cast is sound because
+				// Feeds `resolvePrevResult` right away. The visible base may read it only once the queue
+				// has drained, never while payloads are attached. The cast is sound because
 				// `ActionDataFitsState` constrains the call site: when the action returns data, that
 				// data IS the full next `State`.
 				//
@@ -793,11 +796,20 @@ export const useOptimisticStateAction = <
 	const committedData = (base.result as { data?: unknown }).data as State | undefined;
 	const committedIsFresh = base.result !== supersededResultRef.current && !ignoreCommittedDataRef.current;
 
+	// While a dispatch is pending, every optimistic payload of its queue is still attached, so only a
+	// fresh `currentState` may move the base. React drops the pending flag and the payloads in the
+	// same commit, which makes that commit the first one where the base can safely catch up.
+	//
+	// It is also the only result React commits for the whole queue. When it carries no `data` (an
+	// error, a navigation, an action that returned nothing), the successes before it never commit at
+	// all, and `lastServerDataRef` is the only place that still holds what they confirmed.
 	const confirmed = propChanged
 		? utils.currentState
-		: committedIsFresh && typeof committedData !== "undefined"
-			? committedData
-			: lastConfirmedRef.current;
+		: base.isExecuting
+			? lastConfirmedRef.current
+			: committedIsFresh && typeof committedData !== "undefined"
+				? committedData
+				: lastServerDataRef.current;
 
 	// Derived, never assigned during render, for the same reason as `confirmed`: an abandoned
 	// concurrent render must not leave a cut behind that no commit ever agreed to.
