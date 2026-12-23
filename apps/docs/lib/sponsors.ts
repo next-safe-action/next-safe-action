@@ -41,23 +41,3 @@ export const SIDEBAR_TIERS = {
 };
 
 export type SidebarTier = keyof typeof SIDEBAR_TIERS;
-
-/** The same generated file that the sponsors section of the README comes from. */
-const SPONSORS_URL =
-	"https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/next-safe-action/sponsors.json";
-
-export async function fetchSponsors(): Promise<SponsorsByTier | null> {
-	try {
-		const res = await fetch(SPONSORS_URL, { next: { revalidate: 3600 } });
-
-		if (!res.ok) {
-			console.error(`[sponsors] the sponsors file returned ${res.status}`);
-			return null;
-		}
-
-		return (await res.json()) as SponsorsByTier;
-	} catch (e) {
-		console.error("[sponsors] failed to fetch the sponsors:", e);
-		return null;
-	}
-}

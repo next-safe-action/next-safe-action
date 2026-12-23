@@ -1,9 +1,7 @@
 import { llms } from "fumadocs-core/source";
 import { getLLMText } from "@/lib/get-llm-text";
-import { fetchGitHubStars } from "@/lib/github";
-import { fetchMonthlyDownloads } from "@/lib/npm";
+import { fetchGitHubStars, fetchMonthlyDownloads, fetchSponsors } from "@/lib/remote-data";
 import { source } from "@/lib/source";
-import { fetchSponsors } from "@/lib/sponsors";
 import { Agents } from "./_components/agents";
 import { Ending } from "./_components/ending";
 import { Footer } from "./_components/footer";

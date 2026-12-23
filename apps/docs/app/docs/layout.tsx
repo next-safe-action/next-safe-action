@@ -2,9 +2,9 @@ import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import type { ReactNode } from "react";
 import { DocsSponsors } from "@/components/docs-sponsors";
 import { addSidebarBadge } from "@/lib/page-tree-utils";
+import { fetchSponsors } from "@/lib/remote-data";
 import { baseLayoutOptions } from "@/lib/shared-layout";
 import { source } from "@/lib/source";
-import { fetchSponsors } from "@/lib/sponsors";
 
 export default async function Layout({ children }: { children: ReactNode }) {
 	const sponsors = await fetchSponsors();

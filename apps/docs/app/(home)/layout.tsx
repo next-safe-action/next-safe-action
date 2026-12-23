@@ -1,7 +1,7 @@
 import { HomeLayout } from "fumadocs-ui/layouts/home";
 import type { LinkItemType } from "fumadocs-ui/layouts/shared";
 import type { ReactNode } from "react";
-import { fetchGitHubStars } from "@/lib/github";
+import { fetchGitHubStars } from "@/lib/remote-data";
 import { baseLayoutOptions } from "@/lib/shared-layout";
 import { NavStar } from "./_components/nav-star";
 

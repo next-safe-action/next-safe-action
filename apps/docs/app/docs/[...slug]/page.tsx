@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { MarkdownCopyButton, ViewOptions } from "@/components/ai/page-actions";
 import { DocsSponsors } from "@/components/docs-sponsors";
 import { OG_SIZE } from "@/lib/og-size";
+import { fetchSponsors } from "@/lib/remote-data";
 import { getPageImage, source } from "@/lib/source";
-import { fetchSponsors } from "@/lib/sponsors";
 import { useMDXComponents } from "@/mdx-components";
 
 export default async function Page(props: { params: Promise<{ slug: string[] }> }) {
