@@ -90,9 +90,11 @@ When the user is signed out, the middleware calls `unauthorized()` from `next/na
 
 ## Data API
 
-First enable Row-Level Security on every table of the `public` schema: the recommended settings of the Data API let signed in users read and write all of them.
+Install `@neon/postgrest-js` and enable the Data API in the Neon Console, with **Grant public schema access** turned off: that option lets signed in users read and write every table of the `public` schema. If it's already on, enable Row-Level Security on all of them.
 
-Then install `@neon/postgrest-js` and enable the Data API in the Neon Console. The queries run with the `authenticated` role, so add a policy that gives it access to the rows of the signed in user:
+In both cases, signed in users can call the functions of the `public` schema, because Postgres allows it to every role by default. Revoke `EXECUTE` from `PUBLIC` and `authenticated` on the ones that they must not call.
+
+The queries run with the `authenticated` role, so give it access to the table, limited to the rows of the signed in user:
 
 ```sql
 ALTER TABLE notes ALTER COLUMN user_id SET DEFAULT auth.user_id();
@@ -152,7 +154,7 @@ export const verifiedClient = actionClient.use(
 ### `neonDataApi<Database>(auth, opts)`
 
 - `auth`: the Neon Auth server instance
-- `opts`: the options of `NeonPostgrestClient`. `dataApiUrl` is required. The token of the user always replaces an `Authorization` header set in `options.global.headers`
+- `opts`: the options of `NeonPostgrestClient`. `dataApiUrl` is required, and so is `options.db.schema` when the `SchemaName` type is not `public`. The token of the user always replaces an `Authorization` header set in `options.global.headers`
 
 Both return a middleware function for the `.use()` method of the safe action client.
 

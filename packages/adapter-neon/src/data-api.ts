@@ -30,7 +30,7 @@ export type NeonDataApiContext<
  */
 export function neonDataApi<Database = any, SchemaName extends string & keyof Database = DefaultSchemaName<Database>>(
 	auth: Pick<NeonAuth, "token">,
-	{ dataApiUrl, options }: NeonPostgrestClientConstructorOptions<SchemaName>
+	{ dataApiUrl, options }: NeonPostgrestClientConstructorOptions<SchemaName> & SchemaOption<SchemaName>
 ): MiddlewareFn<any, any, object, NeonDataApiContext<Database, SchemaName>> {
 	return createMiddleware().define(async ({ next }) => {
 		// Requested here and not in the fetch function below, because the client catches what its fetch function throws and
@@ -65,6 +65,9 @@ export function neonDataApi<Database = any, SchemaName extends string & keyof Da
 		return next({ ctx: { dataApi } });
 	});
 }
+
+// `SchemaName` alone changes the types and not the request, which would go to the default schema of the endpoint.
+type SchemaOption<SchemaName> = [SchemaName] extends ["public"] ? unknown : { options: { db: { schema: SchemaName } } };
 
 // Depending on the installed better-auth version, `@neon/auth` 0.9 can declare `token` as `unknown`.
 type TokenApi = { token: () => Promise<{ data: { token: string } | null; error: NeonError | null }> };

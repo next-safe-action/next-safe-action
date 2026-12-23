@@ -104,3 +104,30 @@ test("the schema must exist in the database types", () => {
 	// @ts-expect-error there is no "app" schema
 	neonDataApi<Database>(auth, { dataApiUrl: "", options: { db: { schema: "app" } } });
 });
+
+test("a schema other than public must also be passed as a value, because the types alone don't change the request", () => {
+	type WithApp = Database & {
+		app: {
+			Tables: { logs: { Row: { id: number }; Insert: {}; Update: {}; Relationships: [] } };
+			Views: {};
+			Functions: {};
+		};
+	};
+
+	// @ts-expect-error the queries would go to the default schema of the endpoint
+	neonDataApi<WithApp, "app">(auth, { dataApiUrl: "" });
+	// @ts-expect-error same, with other options
+	neonDataApi<WithApp, "app">(auth, { dataApiUrl: "", options: { global: { fetch } } });
+	// @ts-expect-error the value is another schema
+	neonDataApi<WithApp, "app">(auth, { dataApiUrl: "", options: { db: { schema: "public" } } });
+
+	neonDataApi<WithApp, "public">(auth, { dataApiUrl: "" });
+	neonDataApi(auth, { dataApiUrl: "" });
+	neonDataApi(auth, { dataApiUrl: "", options: { db: { schema: "app" } } });
+
+	createSafeActionClient()
+		.use(neonDataApi<WithApp, "app">(auth, { dataApiUrl: "", options: { db: { schema: "app" } } }))
+		.action(async ({ ctx }) => {
+			expectTypeOf(ctx.dataApi).toEqualTypeOf<NeonPostgrestClient<WithApp, "app">>();
+		});
+});
