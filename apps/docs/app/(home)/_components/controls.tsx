@@ -7,6 +7,18 @@ import { prefersReducedMotion } from "../_lib/media";
 const PEEK = 28;
 const ARROW_STEPS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
+/**
+ * Keeps browsers and password managers away from the demo fields. Most password managers ignore `autocomplete="off"`, so
+ * 1Password, LastPass, Bitwarden and Dashlane each need their own attribute. An id such as "email" would also attract them.
+ */
+export const NO_AUTOFILL = {
+	"autoComplete": "off",
+	"data-1p-ignore": "true",
+	"data-lpignore": "true",
+	"data-bwignore": "true",
+	"data-form-type": "other",
+};
+
 type RadioOption<Value extends string> = {
 	value: Value;
 	label: ReactNode;

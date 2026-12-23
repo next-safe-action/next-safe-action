@@ -18,7 +18,7 @@ import {
 	type Profile,
 } from "../_lib/run-action";
 import { Code } from "./code";
-import { RadioGroup } from "./controls";
+import { NO_AUTOFILL, RadioGroup } from "./controls";
 import { Glyph } from "./glyph";
 import { useLanding } from "./landing-provider";
 
@@ -125,7 +125,9 @@ export function Inspector() {
 	return (
 		<section className="slab inverted" id="inspector" data-line="inspector">
 			<div className="wrap">
-				<h2>Watch {quoteName(profile.name)} go through, then try to stop it</h2>
+				<h2>
+					Watch <span className="call-name">{quoteName(profile.name)}</span> go through, then try to stop it
+				</h2>
 				<p className="body-text">
 					This is the last call that left this page, with the time every step took. Change a field and run it again, or
 					pick another way for it to end.
@@ -157,7 +159,7 @@ export function Inspector() {
 								{'updateProfile({\n  name: "'}
 								<input
 									aria-label="Name to send"
-									autoComplete="off"
+									{...NO_AUTOFILL}
 									spellCheck={false}
 									maxLength={24}
 									size={Math.max(1, profile.name.length)}
@@ -169,7 +171,7 @@ export function Inspector() {
 									aria-label="Email to send"
 									inputMode="email"
 									autoCapitalize="none"
-									autoComplete="off"
+									{...NO_AUTOFILL}
 									spellCheck={false}
 									maxLength={60}
 									size={Math.max(1, profile.email.length)}
@@ -217,7 +219,7 @@ export function Inspector() {
 								{selectedCall && outcome && EXPLANATIONS[outcome](selectedCall)}
 							</p>
 						</div>
-						<div>
+						<div className="ways-panel">
 							<div className="panel-head">
 								<span>Ways a call can end</span>
 							</div>
@@ -240,11 +242,11 @@ export function Inspector() {
 							</ul>
 						</div>
 					</div>
+					<p className="honest">
+						The server part runs in your browser here, using the same library you install, with some delay added so you
+						can follow it.
+					</p>
 				</div>
-				<p className="honest">
-					The server part runs in your browser here, using the same library you install, with some delay added so you
-					can follow it.
-				</p>
 			</div>
 		</section>
 	);

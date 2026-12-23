@@ -6,6 +6,7 @@ import { prefersReducedMotion } from "../_lib/media";
 import { printValue, quoteName } from "../_lib/print";
 import { failedStep, runAction, STEP_NAMES, type Call, type Profile, type StepName } from "../_lib/run-action";
 import { Code } from "./code";
+import { NO_AUTOFILL } from "./controls";
 import { InstallCommand } from "./install-command";
 import { useLanding } from "./landing-provider";
 
@@ -93,25 +94,25 @@ export function Hero({ openingCall }: { openingCall: Call }) {
 				<form className="call" noValidate onSubmit={onSubmit}>
 					<div>
 						<div className="fields">
-							<label htmlFor="name">Your name</label>
+							<label htmlFor="demo-first">Your name</label>
 							<input
-								id="name"
+								id="demo-first"
 								data-line="name"
 								className="field"
-								autoComplete="off"
+								{...NO_AUTOFILL}
 								spellCheck={false}
 								maxLength={24}
 								value={profile.name}
 								onChange={(event) => setProfile({ name: event.target.value })}
 							/>
-							<label htmlFor="email">Your email</label>
+							<label htmlFor="demo-second">Your email</label>
 							<input
-								id="email"
+								id="demo-second"
 								data-line="email"
 								className="field"
 								inputMode="email"
 								autoCapitalize="none"
-								autoComplete="off"
+								{...NO_AUTOFILL}
 								spellCheck={false}
 								maxLength={60}
 								value={profile.email}

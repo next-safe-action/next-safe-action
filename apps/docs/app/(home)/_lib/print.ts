@@ -18,7 +18,7 @@ export const formatNumber = (value: number) => value.toLocaleString("en-US");
 /** A name that is too short for the schema. */
 export const firstLetter = (name: string) => Array.from(name)[0] ?? "";
 
-export const quoteName = (name: string) => (name.trim() ? `“${name}”` : "an empty name");
+export const quoteName = (name: string) => `“${name}”`;
 
 /** The same profile, with nothing left in it that the schema accepts. */
 export const breakProfile = ({ name, email }: Profile): Profile => ({

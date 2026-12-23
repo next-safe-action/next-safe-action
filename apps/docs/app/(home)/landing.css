@@ -890,6 +890,25 @@ html.dark:has(.landing) {
 		z-index: -1;
 	}
 
+	/* The title has the same height for every name, so that a new call does not push the controls below it. */
+	.call-name {
+		display: inline-block;
+		max-width: 4.9em;
+		overflow-x: clip;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		vertical-align: bottom;
+	}
+	@media (max-width: 899px) {
+		.slab h2 {
+			min-height: 2lh;
+		}
+	}
+	@media (max-width: 389px) {
+		.slab h2 {
+			min-height: 3lh;
+		}
+	}
 	.tabs {
 		display: flex;
 		gap: 4px;
@@ -1807,10 +1826,18 @@ html.dark:has(.landing) {
 		padding-right: 0;
 	}
 	.actions {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
 		gap: 10px;
+		width: max-content;
 		margin-top: 16px;
+	}
+	/* Both buttons do not fit next to each other here. */
+	@media (max-width: 759px) {
+		.actions {
+			grid-template-columns: 1fr;
+			margin-inline: auto;
+		}
 	}
 	.big-star {
 		display: block;
@@ -2030,6 +2057,9 @@ html.dark:has(.landing) {
 		}
 		.after {
 			display: contents;
+		}
+		.honest {
+			grid-column: 1 / -1;
 		}
 		.tabs {
 			margin-top: 0;
@@ -2360,11 +2390,29 @@ html.dark:has(.landing) {
 		.timeline-row.never .timeline-ms {
 			font-size: 0;
 		}
-		.after {
+		/* Controls come before what they change here, and `reading-flow` makes the Tab key follow the same order. */
+		.inspector-grid,
+		.integrations .integrations-grid {
+			reading-flow: grid-order;
+		}
+		.ways-panel,
+		.honest,
+		.adapters {
+			order: -1;
+		}
+		.inspector-grid {
+			display: grid;
 			grid-template-columns: minmax(0, 1fr);
-			row-gap: 22px;
+			margin-top: 28px;
+		}
+		.after {
+			display: contents;
+		}
+		.honest {
+			margin-top: 14px;
 		}
 		.after > div:first-child {
+			margin-top: 30px;
 			margin-right: 14px;
 		}
 		.explanation {
@@ -2417,6 +2465,20 @@ html.dark:has(.landing) {
 		}
 		.totals {
 			margin-top: 24px;
+		}
+		.queue .wrap {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			reading-flow: grid-order;
+		}
+		.belt {
+			order: 1;
+		}
+		/* Room for the longest news, so that a new one does not push the buttons below it. */
+		.belt-foot {
+			align-content: start;
+			margin-top: 24px;
+			min-height: 94px;
 		}
 		.integrations .sheet {
 			min-height: 440px;
