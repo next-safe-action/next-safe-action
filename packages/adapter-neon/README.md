@@ -24,6 +24,8 @@ npm i next-safe-action @neon/auth @next-safe-action/adapter-neon
 
 ## Quick start
 
+This is the code that you need. The [integration guide](https://next-safe-action.dev/docs/integrations/neon) has the whole setup: the environment variables, the route handler of Neon Auth, and the `notes` table of the examples, which also use `zod` and `@neondatabase/serverless`.
+
 ### 1. Set up Neon Auth
 
 ```ts
@@ -49,24 +51,7 @@ export const actionClient = createSafeActionClient();
 export const authClient = actionClient.use(neonAuth(auth));
 ```
 
-### 3. Create a table
-
-The example below writes to a `notes` table with the [Neon serverless driver](https://neon.com/docs/serverless/serverless-driver). Install the driver with `npm i @neondatabase/serverless`, set `DATABASE_URL` to the connection string of your project, and run this in the SQL Editor of the Neon Console:
-
-```sql
-CREATE TABLE notes (
-	id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-	user_id text NOT NULL,
-	title text NOT NULL,
-	UNIQUE (user_id, title)
-);
-
-ALTER TABLE notes ENABLE ROW LEVEL SECURITY;
-```
-
-Without a policy, Row-Level Security blocks the roles that don't own the table, so it's already protected if you enable the Data API later. Connect your actions with the role that created the table, which is the default one of a Neon project. If your app uses a separate role, add a policy for it.
-
-### 4. Use it in your actions
+### 3. Use it in your actions
 
 ```ts
 // src/app/actions.ts
@@ -90,30 +75,9 @@ When the user is signed out, the middleware calls `unauthorized()` from `next/na
 
 ## Data API
 
-If your database already has functions in the `public` schema, check them first: as soon as the Data API is enabled, signed in users can call them, because Postgres allows it to every role by default. Revoke `EXECUTE` from `PUBLIC` on the ones that they must not call.
+Before you enable the Data API, follow [its setup in the guide](https://next-safe-action.dev/docs/integrations/neon#data-api). It explains which access signed in users get to your tables and functions, how to limit it with Row-Level Security, and how to generate the `Database` type.
 
-Then install `@neon/postgrest-js` and enable the Data API in the Neon Console, with **Grant public schema access** turned off: that option lets signed in users read and write every table of the `public` schema. If it's already on, enable Row-Level Security on all of them, and revoke the access to functions from `authenticated` too.
-
-The queries run with the `authenticated` role, so give it access to the table, limited to the rows of the signed in user:
-
-```sql
-ALTER TABLE notes ALTER COLUMN user_id SET DEFAULT auth.user_id();
-
-CREATE POLICY own_notes ON notes FOR ALL TO authenticated
-	USING (auth.user_id() = user_id)
-	WITH CHECK (auth.user_id() = user_id);
-
-GRANT SELECT, INSERT, UPDATE, DELETE ON notes TO authenticated;
-```
-
-Click **Refresh schema cache** on the Data API page of the Console, then generate the types of the database. The first command loads `DATABASE_URL` in your terminal, and needs quotes around the values of the file:
-
-```sh
-source .env.local
-npx @neondatabase/neon-js gen-types --db-url "$DATABASE_URL" --output src/lib/database.ts
-```
-
-Add `neonDataApi()` to a client:
+Then add `neonDataApi()` to a client:
 
 ```ts
 import { neonDataApi } from "@next-safe-action/adapter-neon/data-api";
