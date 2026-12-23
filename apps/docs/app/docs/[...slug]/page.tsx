@@ -19,7 +19,11 @@ export default async function Page(props: { params: Promise<{ slug: string[] }> 
 	return (
 		<DocsPage
 			toc={toc}
-			tableOfContent={{ footer: <DocsSponsors sponsors={sponsors} className="mt-8" /> }}
+			// The sponsors stay at the bottom of the window, level with the footer of the sidebar. A long list scrolls above them.
+			tableOfContent={{
+				container: { className: "pb-4" },
+				footer: <DocsSponsors sponsors={sponsors} className="mt-auto shrink-0 pt-8" />,
+			}}
 			breadcrumb={{ enabled: true }}
 			footer={{ enabled: true }}
 		>
