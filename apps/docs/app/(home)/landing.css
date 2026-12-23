@@ -256,9 +256,6 @@ html.dark:has(.landing) {
 		list-style: none;
 		padding: 0;
 	}
-	img {
-		display: block;
-	}
 	button,
 	input {
 		font: inherit;

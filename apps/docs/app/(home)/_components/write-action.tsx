@@ -227,6 +227,9 @@ const STATUSES = ["idle", "executing", "hasSucceeded", "hasErrored", "hasNavigat
 /** What the function without a schema does, which is to save anything. */
 const saveAnything = async (input: unknown) => input;
 
+/** For the steps after the session, which do not show the switch that signs the visitor out. */
+const SIGNED_OUT = "You signed out earlier, so your code does not run";
+
 type Output = { step: number; value: unknown; text?: string };
 
 /** The control of the current step, wired to a real call. */
@@ -265,8 +268,8 @@ function useOutput(step: number, choices: Choices, validProfile: Profile) {
 				return { step, value: call.result, text };
 			}
 			if (step === 3) {
-				const call = await runAction({ name, email, library, returns }, { pace: 0 });
-				return { step, value: call.result };
+				const call = await runAction({ name, email, library, isSignedIn, returns }, { pace: 0 });
+				return { step, value: call.result, text: isSignedIn ? undefined : SIGNED_OUT };
 			}
 			return null;
 		};
@@ -282,7 +285,7 @@ function useOutput(step: number, choices: Choices, validProfile: Profile) {
 
 	const save = () => {
 		if (hookCall?.duration === null) return;
-		void runAction({ name, email, library, returns }, { pace: 2.6, onChange: setHookCall });
+		void runAction({ name, email, library, isSignedIn, returns }, { pace: 2.6, onChange: setHookCall });
 	};
 	return { output: output?.step === step ? output : null, hookCall, save };
 }
@@ -384,6 +387,7 @@ function Note({
 						<pre>
 							<Code>{printValue(hookCall?.result ?? {})}</Code>
 						</pre>
+						{!choices.isSignedIn && <p>{SIGNED_OUT}</p>}
 					</>
 				) : (
 					output && (

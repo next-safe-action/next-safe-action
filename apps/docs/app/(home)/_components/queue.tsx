@@ -23,16 +23,13 @@ const TOKEN_GAP = 48;
 type Cart = { items: number };
 type QueuedCall = { id: number; quantity: number; isRefused: boolean };
 
-/** One object for every render, because the hook takes a new one as fresh data from the server. */
-const EMPTY_CART: Cart = { items: 0 };
-
 const actionClient = createSafeActionClient();
 
 export function Queue() {
 	/** The calls that have not been answered, and the first one is running once `runningId` says so. */
 	const [queue, setQueue] = useState<QueuedCall[]>([]);
 	const [runningId, setRunningId] = useState<number | null>(null);
-	const [saved, setSaved] = useState(EMPTY_CART);
+	const [saved, setSaved] = useState<Cart>({ items: 0 });
 	const [willRefuse, setWillRefuse] = useState(false);
 	const [news, setNews] = useState("Press the add buttons a few times in a row");
 	const [trackWidth, setTrackWidth] = useState(0);
@@ -57,7 +54,8 @@ export function Queue() {
 	);
 
 	const { execute, optimisticState } = useOptimisticStateAction(addToCart, {
-		currentState: EMPTY_CART,
+		// Without it, a queue that ends with a refused call would also take the calls saved before it off the screen.
+		currentState: saved,
 		updateFn: (cart, input) => ({ items: cart.items + input.quantity }),
 		onSuccess: ({ data, input }) => {
 			setSaved(data);

@@ -10,7 +10,15 @@ const sinceFormat = new Intl.DateTimeFormat("en", { month: "short", year: "numer
 /** The website without the protocol, "www." or the last slash. */
 const hostOf = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
-/** A link that shows a card next to it on hover and on focus. */
+const priceOf = (tier: SidebarTier) => `$${SIDEBAR_TIERS[tier].price.toLocaleString("en")}`;
+
+/** Shows what the card says on small and touch screens, because a tap follows the link and never opens the card. */
+const WITHOUT_CARD = "hidden max-xl:flex pointer-coarse:flex";
+
+/**
+ * A link that shows a card next to it on hover and on focus. Screen readers do not announce the card, so the label has
+ * to say what matters in it.
+ */
 function Place({
 	href,
 	rel,
@@ -65,17 +73,38 @@ function SponsorImage({ sponsor, hasRoom }: { sponsor: Sponsor; hasRoom: boolean
 	);
 }
 
-/** A place with a sponsor. The card shows who they are, their tier and their website. */
+/**
+ * A place with a sponsor. The card shows who they are, their tier and their website. Without the card, the same text is
+ * under the larger places, and the small ones of the partners have no room for it.
+ */
 export function SponsorPlace({ sponsor, tier, className }: { sponsor: Sponsor; tier: SidebarTier; className: string }) {
 	const { login, name, url, image, since, website } = sponsor;
 	const description = sponsor.description ?? sponsor.tagline;
 	const tierName = SIDEBAR_TIERS[tier].name;
+	const hasRoom = tier !== "partner";
+	const links = (
+		<div className="text-fd-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
+			{website && (
+				<a
+					href={website}
+					rel="sponsored noopener"
+					className="hover:text-fd-foreground inline-flex min-w-0 items-center gap-1.5 transition-colors"
+				>
+					<Globe className="size-3.5 shrink-0" aria-hidden="true" />
+					<span className="truncate">{hostOf(website)}</span>
+				</a>
+			)}
+			<a href={`https://github.com/${login}`} className="hover:text-fd-foreground transition-colors">
+				@{login}
+			</a>
+		</div>
+	);
 
-	return (
+	const place = (
 		<Place
 			href={url}
 			rel="sponsored noopener"
-			label={name}
+			label={[name, tierName, description].filter(Boolean).join(", ")}
 			className={className}
 			card={
 				<>
@@ -89,30 +118,28 @@ export function SponsorPlace({ sponsor, tier, className }: { sponsor: Sponsor; t
 						</div>
 					</div>
 					{description && <p className="text-fd-muted-foreground line-clamp-3">{description}</p>}
-					<div className="text-fd-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
-						{website && (
-							<a
-								href={website}
-								rel="sponsored noopener"
-								className="hover:text-fd-foreground inline-flex min-w-0 items-center gap-1.5 transition-colors"
-							>
-								<Globe className="size-3.5 shrink-0" aria-hidden="true" />
-								<span className="truncate">{hostOf(website)}</span>
-							</a>
-						)}
-						<a href={`https://github.com/${login}`} className="hover:text-fd-foreground transition-colors">
-							@{login}
-						</a>
-					</div>
+					{links}
 				</>
 			}
 		>
-			<SponsorImage sponsor={sponsor} hasRoom={tier !== "partner"} />
+			<SponsorImage sponsor={sponsor} hasRoom={hasRoom} />
 		</Place>
+	);
+	if (!hasRoom) return place;
+
+	return (
+		<>
+			{place}
+			<div className={`text-fd-muted-foreground mt-2 flex-col gap-1 text-xs ${WITHOUT_CARD}`}>
+				<p className="text-fd-foreground font-medium">{tierName}</p>
+				{description && <p className="line-clamp-2">{description}</p>}
+				{links}
+			</div>
+		</>
 	);
 }
 
-/** An empty place. The card shows what the tiers that fit it cost and give. */
+/** An empty place. The card shows what the tiers that fit it cost and give. Without the card, the place has the prices. */
 export function EmptyPlace({
 	tiers,
 	className,
@@ -125,19 +152,19 @@ export function EmptyPlace({
 	return (
 		<Place
 			href={SPONSOR_URL}
-			label={`Become a ${tiers.map((tier) => SIDEBAR_TIERS[tier].name.toLowerCase()).join(" or a ")}`}
+			label={`Become a ${tiers
+				.map((tier) => `${SIDEBAR_TIERS[tier].name.toLowerCase()} for ${priceOf(tier)} a month`)
+				.join(" or a ")}`}
 			className={className}
 			card={
 				<>
 					{tiers.map((tier) => {
-						const { name, price, perk } = SIDEBAR_TIERS[tier];
+						const { name, perk } = SIDEBAR_TIERS[tier];
 						return (
 							<div key={tier} className="flex flex-col gap-1">
 								<p className="flex items-baseline justify-between gap-3">
 									<span className="font-medium">{name}</span>
-									<span className="text-fd-muted-foreground text-xs tabular-nums">
-										${price.toLocaleString("en")} a month
-									</span>
+									<span className="text-fd-muted-foreground text-xs tabular-nums">{priceOf(tier)} a month</span>
 								</p>
 								<p className="text-fd-muted-foreground text-[0.8125rem]">{perk}</p>
 							</div>
@@ -153,7 +180,15 @@ export function EmptyPlace({
 				</>
 			}
 		>
-			{children}
+			<span className="max-xl:hidden pointer-coarse:hidden">{children}</span>
+			<span className={`text-fd-muted-foreground flex-col items-center gap-0.5 text-xs tabular-nums ${WITHOUT_CARD}`}>
+				{tiers.map((tier) => (
+					<span key={tier}>
+						{tiers.length > 1 && `${SIDEBAR_TIERS[tier].name} `}
+						{priceOf(tier)}/mo
+					</span>
+				))}
+			</span>
 		</Place>
 	);
 }
