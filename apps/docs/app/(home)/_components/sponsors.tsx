@@ -92,8 +92,8 @@ export function Sponsors({
 					})}
 				<BecomeSponsor />
 				<p className="fine" data-line="sponsor-terms">
-					From $5 a month, or once if you prefer, and companies from $100 a month get their logo and a link here and in
-					the README
+					From $5 a month, or $25 once. From $100 a month, companies get a logo of their choice with a link to their
+					website, here and in the README.
 				</p>
 			</div>
 		</section>
