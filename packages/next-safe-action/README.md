@@ -37,14 +37,20 @@ You can find a basic working implementation of the library [here](https://github
 
 These amazing people and companies help keep next-safe-action running! ❤️
 
+<!-- sponsors:start -->
 <p align="center">
-  <a href="https://github.com/sponsors/TheEdoRan">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/next-safe-action-dark.svg" />
-      <img src="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/next-safe-action-light.svg" alt="Sponsors" />
-    </picture>
-  </a>
+  <a href="https://github.com/sponsors/TheEdoRan"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/labels/supporter-dark.svg"><img src="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/labels/supporter-light.svg" alt="Supporters" title="Supporters"></picture></a><br>
+  <a href="https://github.com/sponsors/TheEdoRan"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/next-safe-action/supporter-dark.svg"><img src="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/next-safe-action/supporter-light.svg" alt="Supporters" title="Supporters"></picture></a>
 </p>
+<p align="center">
+  <a href="https://github.com/sponsors/TheEdoRan"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/labels/past-dark.svg"><img src="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/labels/past-light.svg" alt="Past sponsors" title="Past sponsors"></picture></a><br>
+  <a href="https://vercel.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/companies/vercel-dark.svg"><img src="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/companies/vercel-light.svg" alt="Vercel" title="Vercel"></picture></a><br>
+  <a href="https://github.com/sponsors/TheEdoRan"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/next-safe-action/past-dark.svg"><img src="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/next-safe-action/past-light.svg" alt="Past sponsors" title="Past sponsors"></picture></a>
+</p>
+<p align="center">
+  <a href="https://github.com/sponsors/TheEdoRan"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/button-dark.svg"><img src="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/button-light.svg" alt="Become a sponsor" title="Become a sponsor"></picture></a>
+</p>
+<!-- sponsors:end -->
 
 ## Contributing
 
