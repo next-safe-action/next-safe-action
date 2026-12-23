@@ -1,5 +1,5 @@
 {
-	"$schema": "https://v2-10-12.turborepo.dev/schema.json",
+	"$schema": "https://v2-11-17.turborepo.dev/schema.json",
 	"ui": "stream-with-experimental-timestamps",
 	"tasks": {
 		"build": {
@@ -9,7 +9,7 @@
 		"@apps/docs#build": {
 			"dependsOn": ["^build"],
 			"outputs": [".next/**", "!.next/cache/**"],
-			"env": ["SPONSORS_GITHUB_TOKEN", "UMAMI_URL", "UMAMI_WEBSITE_ID"]
+			"env": ["UMAMI_URL", "UMAMI_WEBSITE_ID"]
 		},
 		"test": {
 			"dependsOn": ["^build"]

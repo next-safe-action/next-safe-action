@@ -4,7 +4,7 @@ import type { ValidationErrors } from "next-safe-action";
 import type { SingleInputActionFn } from "next-safe-action/hooks";
 import { useAction, useOptimisticAction } from "next-safe-action/hooks";
 import * as React from "react";
-import type { Resolver } from "react-hook-form";
+import type { FieldErrors, Resolver } from "react-hook-form";
 import { useForm } from "react-hook-form";
 import type { HookProps, UseHookFormActionHookReturn, UseHookFormOptimisticActionHookReturn } from "./hooks.types";
 import type { ErrorMapperProps } from "./index";
@@ -59,7 +59,8 @@ function useFormIntegration<Schema extends StandardSchemaV1 | undefined, FormCon
 	const form = useForm<InferInputOrDefault<Schema, any>, FormContext, InferOutputOrDefault<Schema, any>>({
 		...props?.formProps,
 		resolver: hookFormResolver,
-		errors: hookFormValidationErrors,
+		// The mapper types its errors after the schema output, while `useForm` expects them after the input.
+		errors: hookFormValidationErrors as FieldErrors<InferInputOrDefault<Schema, any>> | undefined,
 	});
 
 	const { handleSubmit, reset: resetForm } = form;

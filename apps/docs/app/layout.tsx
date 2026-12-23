@@ -1,24 +1,28 @@
 import { RootProvider } from "fumadocs-ui/provider/next";
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { UmamiScripts } from "@/components/analytics/umami-scripts";
+import { OG_SIZE } from "@/lib/og-size";
 import "./global.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
+const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
+
+const TITLE = "next-safe-action | Type safe, validated Server Actions for Next.js";
 
 export const metadata: Metadata = {
 	title: {
 		template: "%s | next-safe-action",
-		default: "next-safe-action",
+		default: TITLE,
 	},
 	description: "Type safe Server Actions in your Next.js project.",
 	metadataBase: new URL("https://next-safe-action.dev"),
 	openGraph: {
-		title: "next-safe-action",
+		title: TITLE,
 		description: "Type safe Server Actions in your Next.js project.",
 		siteName: "next-safe-action",
-		images: ["/img/social-card.png"],
+		images: { url: "/og/image.png", ...OG_SIZE, alt: TITLE },
 	},
 	icons: {
 		icon: [
@@ -31,7 +35,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
 	return (
-		<html lang="en" className={inter.variable} suppressHydrationWarning>
+		<html lang="en" className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
 			<body className="flex min-h-screen flex-col">
 				<RootProvider>{children}</RootProvider>
 				<UmamiScripts />

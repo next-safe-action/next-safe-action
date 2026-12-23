@@ -10,5 +10,14 @@
 		"typescript/consistent-type-imports": "error",
 		"typescript/no-unsafe-type-assertion": "off",
 		"react/react-in-jsx-scope": "off"
-	}
+	},
+	"overrides": [
+		{
+			"files": ["src/components/ui/**/*.tsx", "src/hooks/use-mobile.ts"],
+			"rules": {
+				"react/purity": "off",
+				"react/set-state-in-effect": "off"
+			}
+		}
+	]
 }
