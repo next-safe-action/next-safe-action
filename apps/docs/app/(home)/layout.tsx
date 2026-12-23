@@ -1,14 +1,32 @@
 import { HomeLayout } from "fumadocs-ui/layouts/home";
-import { Bricolage_Grotesque, Cascadia_Mono } from "next/font/google";
+import type { LinkItemType } from "fumadocs-ui/layouts/shared";
 import type { ReactNode } from "react";
+import { fetchGitHubStars } from "@/lib/github";
 import { baseLayoutOptions } from "@/lib/shared-layout";
+import { NavStar } from "./_components/nav-star";
 
-export default function Layout({ children }: { children: ReactNode }) {
+const links: LinkItemType[] = [
+	{ text: "Docs", url: "/docs/introduction" },
+	{ text: "Integrations", url: "/#integrations" },
+	{ text: "For agents", url: "/#agents" },
+	{ text: "Sponsors", url: "/#sponsors" },
+	{
+		text: "Changelog",
+		url: "https://github.com/next-safe-action/next-safe-action/releases",
+		external: true,
+	},
+];
+
+export default async function Layout({ children }: { children: ReactNode }) {
+	const stars = await fetchGitHubStars();
+
 	return (
-		<div>
-			<HomeLayout {...baseLayoutOptions} nav={{ ...baseLayoutOptions.nav, transparentMode: "top" }}>
-				{children}
-			</HomeLayout>
-		</div>
+		<HomeLayout
+			className="landing-layout"
+			links={links}
+			nav={{ ...baseLayoutOptions.nav, transparentMode: "top", children: <NavStar stars={stars} /> }}
+		>
+			{children}
+		</HomeLayout>
 	);
 }

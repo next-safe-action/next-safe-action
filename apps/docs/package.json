@@ -9,14 +9,18 @@
 		"lint": "tsc --noEmit && oxlint --type-aware ."
 	},
 	"dependencies": {
+		"@radix-ui/react-hover-card": "^1.1.23",
 		"fumadocs-core": "^16.14.3",
 		"fumadocs-mdx": "^15.2.3",
 		"fumadocs-ui": "^16.14.3",
 		"lucide-react": "^1.31.0",
-		"motion": "^13.0.0",
 		"next": "catalog:",
+		"next-safe-action": "workspace:*",
 		"react": "catalog:",
-		"react-dom": "catalog:"
+		"react-dom": "catalog:",
+		"valibot": "^1.6.0",
+		"yup": "catalog:",
+		"zod": "catalog:"
 	},
 	"devDependencies": {
 		"@tailwindcss/postcss": "catalog:",

@@ -13,7 +13,7 @@ next-safe-action is a TypeScript library for type-safe, validated Next.js Server
 - **`packages/adapter-tanstack-query`**: `@next-safe-action/adapter-tanstack-query` adapter for TanStack Query mutation integration
 - **`packages/adapter-better-auth`**: `@next-safe-action/adapter-better-auth` adapter for Better Auth session middleware integration
 - **`apps/playground`**: Next.js app for manual testing (Tailwind v4, shadcn/ui, Shiki code viewer)
-- **`apps/docs`**: Fumadocs documentation site (content in `content/docs/`, MDX)
+- **`apps/docs`**: Fumadocs documentation site (content in `content/docs/`, MDX) and the landing page (`app/(home)/`)
 
 ## Technology Stack
 
@@ -30,7 +30,7 @@ next-safe-action is a TypeScript library for type-safe, validated Next.js Server
 | Browser test framework | Playwright (Chromium) | 1.61.1 |
 | Formatter | Oxfmt | ^0.63.0 |
 | Linter | Oxlint (type-aware) | ^1.74.0 |
-| Validation | Zod ^4.4.3, Yup ^1.7.1 (Standard Schema v1) | - |
+| Validation | Zod ^4.4.3, Yup ^1.7.1, Valibot ^1.6.0 in the docs app only (Standard Schema v1) | - |
 | CSS framework | Tailwind CSS v4 | ^4 |
 | Component library | shadcn/ui (Radix UI + CVA) | ^4.16.2 |
 | Docs framework | Fumadocs (core + MDX + UI) | ^16.14.3 |
@@ -99,6 +99,15 @@ The library has three entry points: `next-safe-action` (server), `next-safe-acti
 **Type system:**
 - `index.types.ts`: core types with full generic inference for schemas, middleware context, and action results
 - `hooks.types.ts`, `utils.types.ts`, `validation-errors.types.ts`: supporting type definitions
+
+**Docs landing page (`apps/docs/app/(home)/`):**
+- Every demo runs the workspace build of `next-safe-action` in the browser, so results, error messages and types on the page are real. `_lib/run-action.ts` runs the profile action used by the hero, the inspector and the growing file; `optimistic.tsx` uses `useOptimisticAction` and `queue.tsx` uses `useOptimisticStateAction`. Build the library before the docs (`turbo` does it), and check the demos after a change to the public API.
+- `loadZod()` configures the English locale explicitly: Zod is marked side-effect free, so bundlers drop its default locale and every message becomes "Invalid input".
+- `_lib/request-line.ts` draws the line that follows a request down the page. It measures the elements marked with `data-line="..."`, so a renamed or removed marker breaks the drawing. It lives outside of React because it changes on every frame. While the growing file (`write-action.tsx`) is pinned, the stage draws its own part of the line, because an element that follows the scroll position from outside of a pinned one trembles. `RequestLine` still decides where the end of the line is, leaves the pinned distance out of its length, and hands the single dot over to the stage and back; the steps open when the dot passes their checkpoints. On a phone the stage is hidden, and `write-action.tsx` shows the steps one after the other instead: each one has an excerpt of the file (`litAt` and `excerptAt` choose its lines), and `RequestLine` draws its checkpoint on the line.
+- `landing.css` holds all the styles, nested under `.landing`. The page is black, white and neutral greys only: colour comes from avatars, logos and the sponsor heart. It supports both themes, reduced motion and 390px wide phones.
+- Sponsors come from the `sponsors-data` repository (`lib/sponsors.ts`), stars from GitHub (`lib/github.ts`), and downloads from npm (`lib/npm.ts`). Sponsors and stars are revalidated every hour, downloads every day, and none of them needs a token.
+- The docs pages show the same sponsors (`components/docs-sponsors.tsx`): under the table of contents from the `xl` breakpoint, and at the bottom of the sidebar below it, because Fumadocs hides the table of contents there. Only the premier, special and partner tiers have a place, and empty places say what the tier costs. `SIDEBAR_TIERS` in `lib/sponsors.ts` holds the prices and perks, so keep it in sync with GitHub Sponsors.
+- The Open Graph images follow the dark theme of the page: `app/og/image.png/route.tsx` draws the landing page's first screen and `app/og/docs/[...slug]/route.tsx` one image per docs page. Both are rendered at build time with `lib/og.tsx`, which needs the static Geist files in `assets/fonts` (the renderer reads neither variable fonts nor WOFF2). Change the headline there too when the one in `hero.tsx` or the title in `app/layout.tsx` changes.
 
 **Build & distribution:**
 - ESM-only output (`.mjs` + `.d.mts`) via tsdown
