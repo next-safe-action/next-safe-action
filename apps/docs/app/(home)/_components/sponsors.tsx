@@ -53,10 +53,10 @@ function SponsorLink({ sponsor, size }: { sponsor: Sponsor; size: number }) {
 
 export function Sponsors({
 	sponsors,
-	weeklyDownloads,
+	monthlyDownloads,
 }: {
 	sponsors: SponsorsByTier | null;
-	weeklyDownloads: number | null;
+	monthlyDownloads: number | null;
 }) {
 	return (
 		<section className="sponsors" id="sponsors" data-line="sponsors">
@@ -65,8 +65,8 @@ export function Sponsors({
 					<h2>And some of them help pay for it</h2>
 					<p className="body-text">
 						next-safe-action has been free since the first release in April 2023,{" "}
-						{weeklyDownloads !== null &&
-							`it was installed about ${formatNumber(Math.round(weeklyDownloads / 10_000) * 10_000)} times last week, `}
+						{monthlyDownloads !== null &&
+							`it was downloaded about ${formatNumber(Math.round(monthlyDownloads / 10_000) * 10_000)} times in the last month, `}
 						and one person still writes nearly all of it. These people and companies have paid for part of that time.
 					</p>
 				</div>

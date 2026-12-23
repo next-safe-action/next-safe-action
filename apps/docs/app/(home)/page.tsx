@@ -1,7 +1,7 @@
 import { llms } from "fumadocs-core/source";
 import { getLLMText } from "@/lib/get-llm-text";
 import { fetchGitHubStars } from "@/lib/github";
-import { fetchWeeklyDownloads } from "@/lib/npm";
+import { fetchMonthlyDownloads } from "@/lib/npm";
 import { source } from "@/lib/source";
 import { fetchSponsors } from "@/lib/sponsors";
 import { Agents } from "./_components/agents";
@@ -32,10 +32,10 @@ async function getDocPreviews() {
 }
 
 export default async function HomePage() {
-	const [stars, sponsors, weeklyDownloads, previews] = await Promise.all([
+	const [stars, sponsors, monthlyDownloads, previews] = await Promise.all([
 		fetchGitHubStars(),
 		fetchSponsors(),
-		fetchWeeklyDownloads(),
+		fetchMonthlyDownloads(),
 		getDocPreviews(),
 	]);
 
@@ -60,7 +60,7 @@ export default async function HomePage() {
 					<Integrations />
 					<Agents previews={previews} />
 					<Testimonials />
-					<Sponsors sponsors={sponsors} weeklyDownloads={weeklyDownloads} />
+					<Sponsors sponsors={sponsors} monthlyDownloads={monthlyDownloads} />
 					<Ending stars={stars} />
 				</PageLine>
 				<Footer />

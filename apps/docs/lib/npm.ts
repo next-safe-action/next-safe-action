@@ -1,6 +1,6 @@
-export async function fetchWeeklyDownloads(): Promise<number | null> {
+export async function fetchMonthlyDownloads(): Promise<number | null> {
 	try {
-		const res = await fetch("https://api.npmjs.org/downloads/point/last-week/next-safe-action", {
+		const res = await fetch("https://api.npmjs.org/downloads/point/last-month/next-safe-action", {
 			next: { revalidate: 86400 },
 		});
 
