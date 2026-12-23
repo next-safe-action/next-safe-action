@@ -351,7 +351,7 @@ Confirmed state is the more recent of the action's successful `data` and the `cu
 
 This is enforced at the type level: when the action returns data, that data must be assignable to `State`, because the hook adopts it as the confirmed value and hands it to the next queued dispatch. An action that returns some other shape (a `{ ok: true }` acknowledgement, say) is a compile error. Actions that return nothing are exempt, which is what the pending-changes-list shape relies on.
 
-If a fresh `currentState` commits while a dispatch is in flight, it is shown right away, but the `data` that dispatch returns still wins once it settles: the payload was rendered before the action wrote, so it is the older value. See [What counts as "more recent"](/docs/guides/coordinating-mutations#what-counts-as-more-recent).
+If a fresh `currentState` commits while a dispatch is in flight, it becomes the base for `optimisticState` right away. The payload was rendered before the action wrote, so the `data` that dispatch returns is newer: the next queued dispatch receives it as `prevResult` as soon as the action settles, and `optimisticState` moves to the newest returned `data` once the whole queue has drained. See [What counts as "more recent"](/docs/guides/coordinating-mutations#what-counts-as-more-recent).
 
 `prevResult` handed to the server always carries a `data` branch: when a dispatch fails, the hook substitutes the last confirmed state, so one rejected write cannot leave the rest of the queue without a base.
 
