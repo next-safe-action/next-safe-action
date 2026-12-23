@@ -402,7 +402,14 @@ The middleware requests a new token once per action, before your code runs. If t
 
 It takes the same options as `NeonPostgrestClient`. The token of the user always replaces an `Authorization` header that you set in `options.global.headers`.
 
-For a schema other than `public`, [generate the types](#generate-the-types) again with `--schema public --schema app`, because the generator only includes `public` by default. Then pass the schema both as a type and as a value:
+### Use another schema
+
+To query a schema other than `public`, for example `app`:
+
+1. Give signed in users access to the schema with `GRANT USAGE ON SCHEMA app TO authenticated`. Its tables need the same Row-Level Security, policies and grants as [the `notes` table](#give-users-access-to-their-rows).
+2. Add it to the **Exposed schemas** of the Data API in the Neon Console, next to `public`.
+3. [Generate the types](#generate-the-types) again with `--schema public --schema app`, because the generator only includes `public` by default.
+4. Pass the schema both as a type and as a value:
 
 ```ts
 neonDataApi<Database, "app">(auth, {
@@ -412,7 +419,7 @@ neonDataApi<Database, "app">(auth, {
 ```
 
 <Callout type="warn">
-First add the schema to the **Exposed schemas** of the Data API in the Neon Console. When `public` is the only one exposed, the Data API doesn't reject another schema: it ignores the option and uses `public`, so a query can read or write a table with the same name there.
+Don't skip the second step. When `public` is the only exposed schema, the Data API doesn't reject another one: it ignores the option and uses `public`, so a query can read or write a table with the same name there.
 </Callout>
 
 ## Transactions
