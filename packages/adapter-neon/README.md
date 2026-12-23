@@ -64,7 +64,7 @@ CREATE TABLE notes (
 ALTER TABLE notes ENABLE ROW LEVEL SECURITY;
 ```
 
-Without a policy, Row-Level Security blocks every role except the owner of the table, which your actions connect with. The table is then already protected if you enable the Data API later.
+Without a policy, Row-Level Security blocks the roles that don't own the table, so it's already protected if you enable the Data API later. Connect your actions with the role that created the table, which is the default one of a Neon project. If your app uses a separate role, add a policy for it.
 
 ### 4. Use it in your actions
 
