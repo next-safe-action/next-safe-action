@@ -406,10 +406,11 @@ It takes the same options as `NeonPostgrestClient`. The token of the user always
 
 To query a schema other than `public`, for example `app`:
 
-1. Give signed in users access to the schema with `GRANT USAGE ON SCHEMA app TO authenticated`. Its tables need the same Row-Level Security, policies and grants as [the `notes` table](#give-users-access-to-their-rows).
-2. Add it to the **Exposed schemas** of the Data API in the Neon Console, next to `public`.
-3. [Generate the types](#generate-the-types) again with `--schema public --schema app`, because the generator only includes `public` by default.
-4. Pass the schema both as a type and as a value:
+1. If the schema already has functions, [check them](#enable-the-data-api) as you did for `public`: the next steps let signed in users call them.
+2. Give signed in users access to the schema with `GRANT USAGE ON SCHEMA app TO authenticated`. Its tables need the same Row-Level Security, policies and grants as [the `notes` table](#give-users-access-to-their-rows).
+3. Add it to the **Exposed schemas** of the Data API in the Neon Console, next to `public`.
+4. [Generate the types](#generate-the-types) again with `--schema public --schema app`, because the generator only includes `public` by default.
+5. Pass the schema both as a type and as a value:
 
 ```ts
 neonDataApi<Database, "app">(auth, {
@@ -419,7 +420,7 @@ neonDataApi<Database, "app">(auth, {
 ```
 
 <Callout type="warn">
-Don't skip the second step. When `public` is the only exposed schema, the Data API doesn't reject another one: it ignores the option and uses `public`, so a query can read or write a table with the same name there.
+Don't skip the third step. When `public` is the only exposed schema, the Data API doesn't reject another one: it ignores the option and uses `public`, so a query can read or write a table with the same name there.
 </Callout>
 
 ## Transactions
