@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { sleep } from "../_lib/geometry";
 import { prefersReducedMotion } from "../_lib/media";
 import { printValue, quoteName } from "../_lib/print";
@@ -36,16 +36,16 @@ function explain(call: Call) {
 	return `${quoteName(name)} is too ${name.length < 2 ? "short" : "long"} for the schema, so your code never ran`;
 }
 
-export function Hero() {
-	const { profile, setProfile, saveCall, setOpeningCallId, line } = useLanding();
+export function Hero({ openingCall }: { openingCall: Call }) {
+	const { profile, setProfile, saveCall, line } = useLanding();
 	const [activeStep, setActiveStep] = useState<StepName | null>(null);
-	const [answer, setAnswer] = useState<Call | null>(null);
+	const [answer, setAnswer] = useState(openingCall);
 	const [stoppedAt, setStoppedAt] = useState<StepName | null>(null);
 	const [isBusy, setIsBusy] = useState(false);
 	const isBusyRef = useRef(false);
 
 	const send = async () => {
-		if (isBusyRef.current) return null;
+		if (isBusyRef.current) return;
 		isBusyRef.current = true;
 		setIsBusy(true);
 		setStoppedAt(null);
@@ -67,18 +67,7 @@ export function Hero() {
 		setIsBusy(false);
 		isBusyRef.current = false;
 		saveCall(call);
-		return call;
 	};
-
-	// The page opens with one call, so that there is a result to look at.
-	const openingRef = useRef(send);
-	useEffect(() => {
-		const timer = setTimeout(async () => {
-			const call = await openingRef.current();
-			if (call) setOpeningCallId(call.id);
-		}, 350);
-		return () => clearTimeout(timer);
-	}, [setOpeningCallId]);
 
 	const onSubmit = (event: FormEvent) => {
 		event.preventDefault();
@@ -150,8 +139,10 @@ export function Hero() {
 						</pre>
 					</div>
 					<div className={isBusy ? "answer busy" : "answer"} data-line="answer" aria-live="polite">
-						<pre>{answer && <Code>{printValue(answer.result)}</Code>}</pre>
-						<p className="body-text">{answer && explain(answer)}</p>
+						<pre>
+							<Code>{printValue(answer.result)}</Code>
+						</pre>
+						<p className="body-text">{explain(answer)}</p>
 					</div>
 				</form>
 			</div>

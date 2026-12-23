@@ -2,7 +2,7 @@
 
 import { createContext, use, useCallback, useMemo, useState, type ReactNode } from "react";
 import { RequestLine } from "../_lib/request-line";
-import type { Call, Profile } from "../_lib/run-action";
+import { OPENING_PROFILE, type Call, type Profile } from "../_lib/run-action";
 
 export type PackageManager = "npm" | "pnpm" | "yarn" | "bun";
 
@@ -18,9 +18,6 @@ type LandingContextValue = {
 	/** Adds a call, or replaces the one with the same id, and opens it in the inspector. */
 	saveCall: (call: Call) => void;
 	selectCall: (call: Call) => void;
-	/** The call that the page makes by itself when it opens. */
-	openingCallId: number | null;
-	setOpeningCallId: (id: number) => void;
 	packageManager: PackageManager;
 	setPackageManager: (packageManager: PackageManager) => void;
 	line: RequestLine;
@@ -28,7 +25,6 @@ type LandingContextValue = {
 
 const LandingContext = createContext<LandingContextValue | null>(null);
 
-const OPENING_PROFILE: Profile = { name: "Ada", email: "ada@example.com" };
 // Stricter than the three libraries, so that a call described as valid passes in all of them.
 const EMAIL = /^[a-z0-9]+([._+-][a-z0-9]+)*@([a-z0-9]+(-[a-z0-9]+)*\.)+[a-z]{2,}$/i;
 
@@ -38,13 +34,12 @@ export function useLanding() {
 	return context;
 }
 
-export function LandingProvider({ children }: { children: ReactNode }) {
+export function LandingProvider({ openingCall, children }: { openingCall: Call; children: ReactNode }) {
 	const [line] = useState(() => new RequestLine());
 	const [profile, setProfileState] = useState(OPENING_PROFILE);
 	const [validProfile, setValidProfile] = useState(OPENING_PROFILE);
-	const [calls, setCalls] = useState<Call[]>([]);
-	const [selectedId, setSelectedId] = useState<number | null>(null);
-	const [openingCallId, setOpeningCallId] = useState<number | null>(null);
+	const [calls, setCalls] = useState([openingCall]);
+	const [selectedId, setSelectedId] = useState(openingCall.id);
 	const [packageManager, setPackageManager] = useState<PackageManager>("npm");
 
 	const setProfile = useCallback((changes: Partial<Profile>) => {
@@ -73,13 +68,11 @@ export function LandingProvider({ children }: { children: ReactNode }) {
 			selectedCall: calls.find(({ id }) => id === selectedId) ?? null,
 			saveCall,
 			selectCall,
-			openingCallId,
-			setOpeningCallId,
 			packageManager,
 			setPackageManager,
 			line,
 		}),
-		[profile, setProfile, validProfile, calls, selectedId, saveCall, selectCall, openingCallId, packageManager, line]
+		[profile, setProfile, validProfile, calls, selectedId, saveCall, selectCall, packageManager, line]
 	);
 
 	return <LandingContext value={value}>{children}</LandingContext>;

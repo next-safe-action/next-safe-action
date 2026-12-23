@@ -15,6 +15,7 @@ import { Queue } from "./_components/queue";
 import { Sponsors } from "./_components/sponsors";
 import { Testimonials } from "./_components/testimonials";
 import { WriteAction } from "./_components/write-action";
+import { OPENING_CALL_ID, OPENING_PROFILE, runAction } from "./_lib/run-action";
 import "./landing.css";
 
 const PREVIEW_LENGTH = 900;
@@ -30,18 +31,20 @@ async function getDocPreviews() {
 }
 
 export default async function HomePage() {
-	const [stars, sponsors, monthlyDownloads, previews] = await Promise.all([
+	const [stars, sponsors, monthlyDownloads, previews, call] = await Promise.all([
 		fetchGitHubStars(),
 		fetchSponsors(),
 		fetchMonthlyDownloads(),
 		getDocPreviews(),
+		runAction(OPENING_PROFILE),
 	]);
+	const openingCall = { ...call, id: OPENING_CALL_ID };
 
 	return (
-		<LandingProvider>
+		<LandingProvider openingCall={openingCall}>
 			<div className="landing">
 				<PageLine>
-					<Hero />
+					<Hero openingCall={openingCall} />
 					<section className="before" data-line="before">
 						<div className="wrap" data-line="column">
 							<h2>The action you just called, written one line at a time</h2>

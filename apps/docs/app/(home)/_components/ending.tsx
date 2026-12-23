@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { starPath } from "../_lib/geometry";
 import { formatNumber } from "../_lib/print";
-import { isRunning, ranServerCode } from "../_lib/run-action";
+import { isRunning, OPENING_CALL_ID, ranServerCode } from "../_lib/run-action";
 import { Glyph } from "./glyph";
 import { InstallCommand } from "./install-command";
 import { useLanding } from "./landing-provider";
@@ -14,7 +14,7 @@ const STAR = starPath(140, 144, 138, 8);
 
 function summarize(sent: number, stopped: number) {
 	if (sent === 0) {
-		return "“Ada” went through the middleware, the schema and the server code of a real action while you read, and came back as typed data. The same few lines do this in your project.";
+		return "“Ada” went through the middleware, the schema and the server code of a real action and came back as typed data. The same few lines do this in your project.";
 	}
 	const calls = sent === 1 ? "a call" : `${sent} calls`;
 	const subject =
@@ -30,9 +30,9 @@ function summarize(sent: number, stopped: number) {
 }
 
 export function Ending({ stars }: { stars: number | null }) {
-	const { calls, openingCallId } = useLanding();
+	const { calls } = useLanding();
 	const finished = calls.filter((call) => !isRunning(call));
-	const sent = finished.filter((call) => call.id !== openingCallId);
+	const sent = finished.filter((call) => call.id !== OPENING_CALL_ID);
 	const stopped = sent.filter((call) => !ranServerCode(call));
 	const log = sent.length > 0 ? sent.slice(-4) : finished.slice(0, 1);
 

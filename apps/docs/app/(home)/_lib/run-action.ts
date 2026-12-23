@@ -82,6 +82,11 @@ async function loadSchema(library: SchemaLibrary) {
 	}
 }
 
+/** What the page sends by itself. The server does it, so that the page opens with a result to look at. */
+export const OPENING_PROFILE: Profile = { name: "Ada", email: "ada@example.com" };
+/** Calls made in the browser count from 1. */
+export const OPENING_CALL_ID = 0;
+
 const db = {
 	updateUser: async (id: string, input: Profile) => ({ id, ...input }),
 };

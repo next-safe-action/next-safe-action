@@ -114,6 +114,7 @@ export class RequestLine {
 	/** How much of the line is drawn, without the distance that the stage is pinned for. */
 	#length = 0;
 	#pulse: number | null = null;
+	#lastPulseId = 0;
 	#hasAnswer = false;
 	#isSponsoring = false;
 	#frame = 0;
@@ -132,6 +133,7 @@ export class RequestLine {
 		window.addEventListener("resize", onResize);
 		void document.fonts.ready.then(onResize);
 		this.layout();
+		void this.#open();
 
 		return () => {
 			observer.disconnect();
@@ -172,6 +174,18 @@ export class RequestLine {
 		this.layout();
 		// The line was drawn live until here, so it carries on from the moment the call stopped.
 		if (wasRunning && this.#axis) this.#length = this.#skipStage(this.#axis.segment.offset + this.#axis.length);
+		this.#requestFrame();
+	}
+
+	/** Draws the line up to the answer, which is there from the start. */
+	async #open() {
+		const hero = this.#hero;
+		if (hero && !this.#hasAnswer && !prefersReducedMotion() && window.scrollY <= hero.y + 200) {
+			const isLast = await this.#movePulse(0, hero.turn, 1100);
+			if (!isLast) return;
+		}
+		this.#pulse = null;
+		this.#hasAnswer = true;
 		this.#requestFrame();
 	}
 
@@ -589,11 +603,15 @@ export class RequestLine {
 		this.#addSegment([start, [x, endingY], [downX, endingY], [downX, tipY], [tipX, tipY]]);
 	}
 
+	/** A new pulse replaces the one that is still moving, whose promise then resolves with false. */
 	async #movePulse(from: number, to: number, ms: number) {
+		const id = ++this.#lastPulseId;
 		await tween(ms, (progress) => {
+			if (id !== this.#lastPulseId) return;
 			this.#pulse = mix(from, to, progress);
 			this.#requestFrame();
 		});
+		return id === this.#lastPulseId;
 	}
 
 	#requestFrame() {
