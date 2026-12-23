@@ -113,6 +113,8 @@ Next.js 14 or later with the App Router, React 18.2 or later, and TypeScript 5 o
   <img src="https://contrib.rocks/image?repo=next-safe-action/next-safe-action" alt="Contributors to next-safe-action">
 </a>
 
+<sub>Made with <a href="https://contrib.rocks">contrib.rocks</a>.</sub>
+
 ## Contributing
 
 Read the [contributing guide](https://github.com/next-safe-action/next-safe-action/blob/main/CONTRIBUTING.md) before you open a pull request. To report a bug or request a feature, [open an issue](https://github.com/next-safe-action/next-safe-action/issues/new/choose).
