@@ -338,9 +338,10 @@ The Data API doesn't notice schema changes by itself: click **Refresh schema cac
 
 ### Generate the types
 
-The generator is in Neon's previous SDK package, and its output works with the new one. It needs the connection string of the database:
+The generator is in Neon's previous SDK package, and its output works with the new one. It needs the connection string of the database. Only Next.js reads `.env.local` by itself, so load the file in your terminal first. Keep the quotes around its values, because the `&` of a connection string has another meaning in a shell:
 
 ```bash
+source .env.local
 npx @neondatabase/neon-js gen-types --db-url "$DATABASE_URL" --output src/lib/database.ts
 ```
 
