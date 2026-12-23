@@ -1,6 +1,6 @@
 import { prefersReducedMotion } from "./media";
 
-/** `radius` overrides the corner radius of the whole path for one point. */
+/** `radius` overrides the corner radius of the whole path for one point, and must fit between its neighbours. */
 export type Point = readonly [x: number, y: number, radius?: number];
 
 export const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
@@ -35,7 +35,7 @@ export function tracePath(points: readonly Point[], radius = 16) {
 
 		const before = Math.hypot(x - previous[0], y - previous[1]);
 		const after = Math.hypot(next[0] - x, next[1] - y);
-		const r = Math.min(ownRadius ?? radius, before / 2, after / 2);
+		const r = ownRadius ?? Math.min(radius, before / 2, after / 2);
 		if (r === 0) {
 			d += `L${x} ${y}`;
 			addSample(x, y);

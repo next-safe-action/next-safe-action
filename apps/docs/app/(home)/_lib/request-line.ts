@@ -3,8 +3,9 @@ import { isNarrow, isPinned, isWide, prefersReducedMotion } from "./media";
 import { failedStep, isRunning, timeScale, type Call } from "./run-action";
 
 /*
- * One line follows a request down the whole page: it leaves the Send button, becomes the time axis of the inspector,
- * splits in two for the optimistic update, passes through every sponsor and ends as the outline of the star.
+ * One line follows a request down the whole page: it leaves the two fields, joins at the Send button, becomes the time
+ * axis of the inspector, splits in two for the optimistic update, passes through every sponsor and ends as the outline
+ * of the star.
  *
  * Components mark the elements the line has to meet with `data-line="name"`. This class measures them, draws the
  * line in an SVG behind the page, and reveals it as the page scrolls. It lives outside of React because it changes on
@@ -21,7 +22,7 @@ type Segment = {
 	length: number;
 	/** Where the segment starts on the line. */
 	offset: number;
-	/** The second arm of the fork, which does not add to the length of the line. */
+	/** The second arm of a fork, which is drawn together with the next segment and does not add to the length. */
 	isBranch: boolean;
 	isInverted: boolean;
 	shown: number;
@@ -29,8 +30,8 @@ type Segment = {
 
 type Box = { left: number; right: number; top: number; bottom: number; cx: number; cy: number };
 
-/** Lengths on the first segment: where it goes behind the code, comes out, and has passed the answer. */
-type HeroStops = { y: number; enter: number; leave: number; turn: number };
+/** Lengths on the hero segment: where it leaves the button, goes behind the code, comes out, and has passed the answer. */
+type HeroStops = { y: number; exit: number; enter: number; leave: number; turn: number };
 
 type InspectorAxis = {
 	segment: Segment;
@@ -174,11 +175,11 @@ export class RequestLine {
 		this.#requestFrame();
 	}
 
-	/** Moves the request from the Send button to the code, when the visitor can see it. */
+	/** Moves the request from the fields through the Send button to the code, when the visitor can see it. */
 	async sendRequest() {
 		const hero = this.#hero;
 		if (!hero || prefersReducedMotion() || window.scrollY > hero.y + 200) return;
-		await this.#movePulse(0, hero.enter, 240);
+		await this.#movePulse(0, hero.enter, 420);
 	}
 
 	/** Moves the request from the code to the answer, and leaves the line to the scroll position from there on. */
@@ -292,56 +293,50 @@ export class RequestLine {
 		this.#segments = [];
 		this.#total = 0;
 
-		// The request leaves the button, passes behind the code and comes back with the answer.
+		// Both fields lead to the button. The request leaves it, passes behind the code and comes back with the answer.
 		const send = box("send");
 		const code = box("code");
 		const answer = box("answer");
 		const inspector = box("inspector");
 		const sendY = Math.round(send.cy);
+		const join = (field: Box): Point[] => {
+			const x = (field.right + send.left) / 2;
+			const radius = (send.left - field.right) / 2;
+			return [
+				[field.right, field.cy],
+				[x, field.cy, radius],
+				[x, sendY, radius],
+			];
+		};
+		this.#addSegment([...join(box("email")), [send.left, sendY]], { isBranch: true });
+		const nameJoin = join(box("name"));
 		if (narrow) {
 			const y = code.bottom + 14;
-			const points: Point[] = [
-				[send.cx, send.bottom],
-				[send.cx, y],
-				[rail, y],
-				[rail, inspector.top],
-			];
-			this.#addSegment(points, { id: "hero" });
-			const leave = code.bottom - send.bottom;
-			this.#hero = { y: sendY, enter: code.top - send.bottom, leave, turn: leave + send.cx - rail + 40 };
-		} else if (wide) {
-			const x = Math.round((code.right + answer.left) / 2);
-			const y = Math.round(box("before").top + 72);
-			const points: Point[] = [
-				[send.right, sendY],
-				[x, sendY],
-				[x, y],
-				[rail, y],
-				[rail, inspector.top],
-			];
-			this.#addSegment(points, { id: "hero" });
+			const { samples } = this.#addSegment(
+				[...nameJoin, [send.cx, sendY], [send.cx, y], [rail, y], [rail, inspector.top]],
+				{ id: "hero" }
+			);
+			const leave = closestLength(samples, send.cx, code.bottom);
 			this.#hero = {
 				y: sendY,
-				enter: code.left - send.right,
-				leave: code.right - send.right,
-				turn: x - send.right + 72,
+				exit: closestLength(samples, send.cx, send.bottom),
+				enter: closestLength(samples, send.cx, code.top),
+				leave,
+				turn: leave + send.cx - rail + 40,
 			};
 		} else {
-			const x = code.left + 40;
-			const y = Math.round(answer.top - 18);
-			const points: Point[] = [
-				[send.right, sendY],
-				[x, sendY],
-				[x, y],
-				[rail, y],
-				[rail, inspector.top],
-			];
-			const { samples } = this.#addSegment(points, { id: "hero" });
+			const x = wide ? Math.round((code.right + answer.left) / 2) : code.left + 40;
+			const y = Math.round(wide ? box("before").top + 72 : answer.top - 18);
+			const { samples } = this.#addSegment([...nameJoin, [x, sendY], [x, y], [rail, y], [rail, inspector.top]], {
+				id: "hero",
+			});
+			const exit = closestLength(samples, send.right, sendY);
 			this.#hero = {
 				y: sendY,
-				enter: code.left - send.right,
-				leave: closestLength(samples, code.left, y),
-				turn: closestLength(samples, rail, y) + 90,
+				exit,
+				enter: closestLength(samples, code.left, sendY),
+				leave: wide ? closestLength(samples, code.right, sendY) : closestLength(samples, code.left, y),
+				turn: wide ? exit + x - send.right + 72 : closestLength(samples, rail, y) + 90,
 			};
 		}
 
@@ -371,8 +366,8 @@ export class RequestLine {
 			[forkX, joinY + 12],
 		];
 		const screenX = Math.round(screen.cx);
-		const screenArm = this.#addSegment(arm(screenX), { id: "screen" });
 		this.#addSegment(arm(Math.round(server.cx)), { id: "server", isBranch: true });
+		const screenArm = this.#addSegment(arm(screenX), { id: "screen" });
 		this.#cardTop = closestLength(screenArm.samples, screenX, screen.top);
 
 		// The queue, then the time axis of the posts.
@@ -419,12 +414,12 @@ export class RequestLine {
 		this.#requestFrame();
 	}
 
-	/** Finds the growing file on the first segment, which goes straight down behind it. */
+	/** Finds the growing file on the hero segment, which goes straight down behind it. */
 	#layoutStage(write: Box, rail: number) {
 		const section = this.#find("write");
 		const stage = this.#find("stage");
 		const file = this.#find("file");
-		const hero = this.#segments[0];
+		const hero = this.#segments.find(({ id }) => id === "hero");
 		if (!section || !stage || !file || !hero) return;
 		const fileTop = file.getBoundingClientRect().top - stage.getBoundingClientRect().top;
 		const nav = window.innerHeight - stage.offsetHeight;
@@ -709,8 +704,7 @@ export class RequestLine {
 		if (!fork || !current || !this.#head) return;
 
 		for (const segment of this.#segments) {
-			const offset = segment.isBranch ? fork.offset : segment.offset;
-			const shown = clamp(length - offset, 0, segment.length);
+			const shown = clamp(length - segment.offset, 0, segment.length);
 			if (shown === segment.shown) continue;
 			segment.shown = shown;
 			segment.drawn.style.strokeDasharray = `${shown} ${segment.length + 9}`;
@@ -735,7 +729,7 @@ export class RequestLine {
 		const stageY = stage ? this.#length - stage.start : 0;
 		// There is only one dot. The stage has it from the moment it would touch the dot of the page.
 		const isOnStage = stage !== null && stage.extra > 0 && stageY > -HEAD_RADIUS && stageY < stage.height + HEAD_RADIUS;
-		this.#moveHead(x, y, current.isInverted, !isComplete && !isOnStage && length >= 1);
+		this.#moveHead(x, y, current.isInverted, !isComplete && !isOnStage && length > this.#hero!.exit);
 		if (stage) this.#stageListener?.({ y: stageY, first: stage.first, last: stage.last, isPinned: stage.extra > 0 });
 	}
 

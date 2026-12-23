@@ -554,8 +554,8 @@ html.dark:has(.landing) {
 	}
 	.call {
 		display: grid;
-		grid-template-columns: 256px minmax(0, 1fr);
-		column-gap: 28px;
+		grid-template-columns: 280px minmax(0, 1fr);
+		column-gap: 24px;
 		margin-top: 52px;
 		align-items: start;
 	}
@@ -567,17 +567,23 @@ html.dark:has(.landing) {
 	.field + label {
 		margin-top: 18px;
 	}
-	.send {
-		display: flex;
-		gap: 8px;
+	/* The line joins both fields to the button, in the space between them. */
+	.fields {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		column-gap: 44px;
 	}
-	.send .btn {
-		padding: 0 19px;
+	.fields > :not(.btn) {
+		grid-column: 1;
 	}
-	.send .field {
-		min-width: 0;
+	.fields .field {
 		padding: 0 14px;
 		font-size: 16px;
+	}
+	.fields .btn {
+		grid-area: 2 / 2 / span 3;
+		align-self: center;
+		padding: 0 19px;
 	}
 	.call .under {
 		font-size: 15px;
@@ -1940,8 +1946,8 @@ html.dark:has(.landing) {
 			font-size: 15px;
 		}
 		.call {
-			grid-template-columns: 268px 440px minmax(0, 1fr);
-			column-gap: 40px;
+			grid-template-columns: 288px 440px minmax(0, 1fr);
+			column-gap: 36px;
 			margin-top: 64px;
 		}
 		.call .sheet pre {
@@ -2174,8 +2180,8 @@ html.dark:has(.landing) {
 
 	@media (min-width: 1360px) {
 		.call {
-			grid-template-columns: 284px 500px minmax(0, 1fr);
-			column-gap: 72px;
+			grid-template-columns: 312px 500px minmax(0, 1fr);
+			column-gap: 64px;
 		}
 	}
 
@@ -2209,6 +2215,16 @@ html.dark:has(.landing) {
 	}
 
 	/* phones */
+	/* The form and the code share less space here, and the opening email has to fit in its field. */
+	@media (min-width: 640px) and (max-width: 1119px) {
+		.fields {
+			column-gap: 36px;
+		}
+		.call .sheet {
+			--sheet: 16px;
+		}
+	}
+
 	@media (max-width: 639px) {
 		footer {
 			padding-inline: var(--padl) var(--padr);

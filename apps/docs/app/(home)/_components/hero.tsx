@@ -103,20 +103,22 @@ export function Hero() {
 				</div>
 				<form className="call" noValidate onSubmit={onSubmit}>
 					<div>
-						<label htmlFor="name">Your name</label>
-						<input
-							id="name"
-							className="field"
-							autoComplete="off"
-							spellCheck={false}
-							maxLength={24}
-							value={profile.name}
-							onChange={(event) => setProfile({ name: event.target.value })}
-						/>
-						<label htmlFor="email">Your email</label>
-						<div className="send">
+						<div className="fields">
+							<label htmlFor="name">Your name</label>
+							<input
+								id="name"
+								data-line="name"
+								className="field"
+								autoComplete="off"
+								spellCheck={false}
+								maxLength={24}
+								value={profile.name}
+								onChange={(event) => setProfile({ name: event.target.value })}
+							/>
+							<label htmlFor="email">Your email</label>
 							<input
 								id="email"
+								data-line="email"
 								className="field"
 								inputMode="email"
 								autoCapitalize="none"
