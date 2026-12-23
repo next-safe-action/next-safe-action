@@ -9,8 +9,6 @@ import { source } from "@/lib/source";
 export default async function Layout({ children }: { children: ReactNode }) {
 	const sponsors = await fetchSponsors();
 	let tree = addSidebarBadge(source.getPageTree(), "/docs/ai-skills", "NEW");
-	tree = addSidebarBadge(tree, "/docs/integrations/tanstack-query", "NEW");
-	tree = addSidebarBadge(tree, "/docs/integrations/better-auth", "NEW");
 	tree = addSidebarBadge(tree, "/docs/integrations/neon", "NEW");
 
 	return (
