@@ -451,11 +451,13 @@ export const spendCredits = authClient
 		const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 		after(() => pool.end());
 		// Without these listeners, a dropped connection crashes the process: the pool reports it while the client is idle,
-		// and the client while it's in use. The running query still fails.
-		pool.on("error", console.error);
+		// and the client while it's in use. The running query still fails. Log only the message, because the error of the
+		// pool also contains the client, with the password of the database.
+		const logError = (error: Error) => console.error(error.message);
+		pool.on("error", logError);
 
 		const client = await pool.connect();
-		client.on("error", console.error);
+		client.on("error", logError);
 
 		try {
 			await client.query("BEGIN");
@@ -474,7 +476,8 @@ export const spendCredits = authClient
 
 			return { credits: rows[0].credits - amount };
 		} catch (error) {
-			// If the connection is gone, this fails too, but Postgres has already rolled back.
+			// If the connection is gone, this fails too, but Postgres rolls back by itself. The exception is a connection
+			// that drops during COMMIT: the credits may be spent or not, so check them before you try again.
 			await client.query("ROLLBACK").catch(() => {});
 			throw error;
 		} finally {
