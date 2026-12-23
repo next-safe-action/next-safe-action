@@ -84,7 +84,7 @@ export function ProfileForm() {
 | [Optimistic updates](https://next-safe-action.dev/docs/guides/optimistic-updates) | Show a change before the server confirms it |
 | [Form actions](https://next-safe-action.dev/docs/guides/form-actions) | Stateful and stateless forms |
 
-There are adapters for [React Hook Form](https://next-safe-action.dev/docs/integrations/react-hook-form), [TanStack Query](https://next-safe-action.dev/docs/integrations/tanstack-query), and [Better Auth](https://next-safe-action.dev/docs/integrations/better-auth).
+There are adapters for [React Hook Form](https://next-safe-action.dev/docs/integrations/react-hook-form), [TanStack Query](https://next-safe-action.dev/docs/integrations/tanstack-query), [Better Auth](https://next-safe-action.dev/docs/integrations/better-auth), and [Neon](https://next-safe-action.dev/docs/integrations/neon).
 
 ## Requirements
 

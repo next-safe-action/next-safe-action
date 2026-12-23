@@ -1,0 +1,106 @@
+{
+	"name": "@next-safe-action/adapter-neon",
+	"version": "0.0.0",
+	"private": false,
+	"description": "Neon Auth and Data API adapter for next-safe-action.",
+	"main": "./dist/index.mjs",
+	"module": "./dist/index.mjs",
+	"types": "./dist/index.d.mts",
+	"files": [
+		"dist"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.mts",
+			"default": "./dist/index.mjs"
+		},
+		"./data-api": {
+			"types": "./dist/data-api.d.mts",
+			"default": "./dist/data-api.mjs"
+		}
+	},
+	"typesVersions": {
+		"*": {
+			".": [
+				"./dist/index.d.mts"
+			],
+			"data-api": [
+				"./dist/data-api.d.mts"
+			]
+		}
+	},
+	"funding": [
+		{
+			"type": "github",
+			"url": "https://github.com/sponsors/TheEdoRan"
+		},
+		{
+			"type": "paypal",
+			"url": "https://www.paypal.com/donate/?hosted_button_id=ES9JRPSC66XKW"
+		}
+	],
+	"scripts": {
+		"test": "vitest run",
+		"lint": "tsc --noEmit && oxlint --type-aware .",
+		"build": "tsdown"
+	},
+	"keywords": [
+		"next",
+		"nextjs",
+		"react",
+		"rsc",
+		"react server components",
+		"mutation",
+		"action",
+		"actions",
+		"react actions",
+		"next actions",
+		"server actions",
+		"next-safe-action",
+		"next safe action",
+		"neon",
+		"neon auth",
+		"neon data api",
+		"postgres",
+		"row-level security",
+		"auth",
+		"authentication"
+	],
+	"author": "Edoardo Ranghieri",
+	"license": "MIT",
+	"devDependencies": {
+		"@neon/auth": "^0.9.0",
+		"@neon/postgrest-js": "^0.3.0",
+		"@types/node": "catalog:",
+		"next": "catalog:",
+		"next-safe-action": "workspace:*",
+		"oxlint": "catalog:",
+		"oxlint-tsgolint": "catalog:",
+		"tsdown": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:",
+		"zod": "catalog:"
+	},
+	"peerDependencies": {
+		"@neon/auth": ">= 0.9.0 < 1.0.0",
+		"@neon/postgrest-js": ">= 0.3.0 < 1.0.0",
+		"next": ">= 16.0.0",
+		"next-safe-action": ">= 8.4.0"
+	},
+	"peerDependenciesMeta": {
+		"@neon/postgrest-js": {
+			"optional": true
+		}
+	},
+	"engines": {
+		"node": ">=20.19"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/next-safe-action/next-safe-action.git",
+		"directory": "packages/adapter-neon"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}

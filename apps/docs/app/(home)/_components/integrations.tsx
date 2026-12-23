@@ -6,7 +6,7 @@ import { Code } from "./code";
 import { Switch } from "./controls";
 import { InstallCommand } from "./install-command";
 
-type Adapter = "reactHookForm" | "tanstackQuery" | "betterAuth";
+type Adapter = "reactHookForm" | "tanstackQuery" | "betterAuth" | "neon";
 
 const ADAPTERS: { id: Adapter; name: string; text: string; href: string; packages: string[] }[] = [
 	{
@@ -30,6 +30,13 @@ const ADAPTERS: { id: Adapter; name: string; text: string; href: string; package
 		href: "/docs/integrations/better-auth",
 		packages: ["better-auth", "@next-safe-action/adapter-better-auth"],
 	},
+	{
+		id: "neon",
+		name: "Neon",
+		text: "Same for Neon Auth, and Postgres can check every query against the signed in user.",
+		href: "/docs/integrations/neon",
+		packages: ["@neon/auth", "@next-safe-action/adapter-neon"],
+	},
 ];
 
 const GUIDES = [
@@ -50,7 +57,7 @@ function codeFiles(isOn: (adapter: Adapter) => boolean): CodeFile[] {
 		: isOn("tanstackQuery")
 			? "const { mutate, isPending, error } =\n  useMutation(mutationOptions(updateProfile));"
 			: undefined;
-	const hasBetterAuth = isOn("betterAuth");
+	const auth = isOn("betterAuth") ? "betterAuth" : isOn("neon") ? "neonAuth" : undefined;
 
 	return [
 		{
@@ -67,7 +74,7 @@ function codeFiles(isOn: (adapter: Adapter) => boolean): CodeFile[] {
     if (!session) throw new Error("Not signed in");
     return next({ ctx: { userId: session.userId } });
   });`,
-					after: hasBetterAuth ? "  .use(betterAuth(auth));" : undefined,
+					after: auth && `  .use(${auth}(auth));`,
 				},
 			],
 		},
@@ -81,7 +88,7 @@ function codeFiles(isOn: (adapter: Adapter) => boolean): CodeFile[] {
 				},
 				{
 					before: "    return db.updateUser(ctx.userId, parsedInput);",
-					after: hasBetterAuth ? "    return db.updateUser(ctx.auth.user.id, parsedInput);" : undefined,
+					after: auth && "    return db.updateUser(ctx.auth.user.id, parsedInput);",
 				},
 				{ before: "  });" },
 			],
@@ -94,8 +101,13 @@ export function Integrations() {
 	const isOn = (adapter: Adapter) => active.includes(adapter);
 
 	const toggle = (adapter: Adapter, isActive: boolean) => {
-		// React Hook Form and TanStack Query replace the same line, so turning one on turns the other off.
-		const rival = { reactHookForm: "tanstackQuery", tanstackQuery: "reactHookForm", betterAuth: null }[adapter];
+		// The adapters of each pair replace the same lines, so turning one on turns the other off.
+		const rival = {
+			reactHookForm: "tanstackQuery",
+			tanstackQuery: "reactHookForm",
+			betterAuth: "neon",
+			neon: "betterAuth",
+		}[adapter];
 		setActive((current) => {
 			const others = current.filter((other) => other !== adapter && !(isActive && other === rival));
 			return isActive ? [...others, adapter] : others;
