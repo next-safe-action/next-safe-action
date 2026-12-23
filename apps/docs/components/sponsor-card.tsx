@@ -152,9 +152,9 @@ export function EmptyPlace({
 	return (
 		<Place
 			href={SPONSOR_URL}
-			label={`Become a ${tiers
-				.map((tier) => `${SIDEBAR_TIERS[tier].name.toLowerCase()} for ${priceOf(tier)} a month`)
-				.join(" or a ")}`}
+			label={`Become a sponsor. ${tiers
+				.map((tier) => `${SIDEBAR_TIERS[tier].name}, ${priceOf(tier)} a month: ${SIDEBAR_TIERS[tier].perk}`)
+				.join(" ")}`}
 			className={className}
 			card={
 				<>

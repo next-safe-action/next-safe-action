@@ -920,11 +920,13 @@ html.dark:has(.landing) {
 	}
 	.call-form {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		justify-items: start;
 		gap: 16px;
 		margin-top: 14px;
 	}
 	.signature {
+		width: 100%;
 		font: 500 21px/1.4 var(--font-mono);
 		letter-spacing: -0.045em;
 		white-space: pre;
@@ -938,7 +940,8 @@ html.dark:has(.landing) {
 		border-radius: 0;
 		padding: 0;
 		min-width: 1ch;
-		max-width: 24ch;
+		/* The longest line has 12 characters around its field, and the field scrolls once the rest of the column is full. */
+		max-width: min(24ch, 100% - 12ch);
 		field-sizing: content;
 	}
 	.signature input:hover,
@@ -2014,6 +2017,10 @@ html.dark:has(.landing) {
 			column-gap: 72px;
 			align-items: start;
 			margin-top: 44px;
+		}
+		.signature input {
+			/* Goes a little into the wide gap next to the column, so that the first email fits. */
+			max-width: min(24ch, 100% - 8ch);
 		}
 		.after {
 			display: contents;
