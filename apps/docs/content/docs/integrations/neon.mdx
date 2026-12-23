@@ -296,6 +296,10 @@ The [Neon Data API](https://neon.com/docs/data-api/overview) is a REST interface
 
 ### Enable the Data API
 
+<Callout type="warn">
+If your database already has functions in the `public` schema, check them first. As soon as the Data API is enabled, signed in users can call them, because Postgres allows it to every role by default. Row-Level Security doesn't limit a `SECURITY DEFINER` function whose owner bypasses it. Remove the access to the ones that users must not call with `REVOKE EXECUTE ON FUNCTION my_function FROM PUBLIC`.
+</Callout>
+
 In the Neon Console, enable the Data API with Neon Auth as its authentication provider and with **Grant public schema access** turned off, then copy its URL:
 
 ```bash title=".env.local"
@@ -303,11 +307,7 @@ NEON_DATA_API_URL="https://ep-xxx.apirest.us-east-1.aws.neon.tech/neondb/rest/v1
 ```
 
 <Callout type="warn">
-**Grant public schema access** lets signed in users read and write every table of the `public` schema, also the ones that you create later. This guide only gives them access to the table that it uses. If the option is already on, enable Row-Level Security on all the tables.
-</Callout>
-
-<Callout type="warn">
-With the option on or off, signed in users can call the functions of the `public` schema, because Postgres allows it to every role by default. Row-Level Security doesn't limit a `SECURITY DEFINER` function whose owner bypasses it. Remove the access to the ones that users must not call with `REVOKE EXECUTE ON FUNCTION my_function FROM PUBLIC, authenticated`. See [access control](https://neon.com/docs/data-api/access-control) in Neon's documentation.
+**Grant public schema access** lets signed in users read and write every table of the `public` schema, also the ones that you create later. This guide only gives them access to the table that it uses. If the option is already on, enable Row-Level Security on all the tables, and revoke the access to functions from `authenticated` too. See [access control](https://neon.com/docs/data-api/access-control) in Neon's documentation.
 </Callout>
 
 </Step>

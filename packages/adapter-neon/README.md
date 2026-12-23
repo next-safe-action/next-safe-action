@@ -90,9 +90,9 @@ When the user is signed out, the middleware calls `unauthorized()` from `next/na
 
 ## Data API
 
-Install `@neon/postgrest-js` and enable the Data API in the Neon Console, with **Grant public schema access** turned off: that option lets signed in users read and write every table of the `public` schema. If it's already on, enable Row-Level Security on all of them.
+If your database already has functions in the `public` schema, check them first: as soon as the Data API is enabled, signed in users can call them, because Postgres allows it to every role by default. Revoke `EXECUTE` from `PUBLIC` on the ones that they must not call.
 
-In both cases, signed in users can call the functions of the `public` schema, because Postgres allows it to every role by default. Revoke `EXECUTE` from `PUBLIC` and `authenticated` on the ones that they must not call.
+Then install `@neon/postgrest-js` and enable the Data API in the Neon Console, with **Grant public schema access** turned off: that option lets signed in users read and write every table of the `public` schema. If it's already on, enable Row-Level Security on all of them, and revoke the access to functions from `authenticated` too.
 
 The queries run with the `authenticated` role, so give it access to the table, limited to the rows of the signed in user:
 
