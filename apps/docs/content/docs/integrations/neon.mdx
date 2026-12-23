@@ -95,7 +95,7 @@ const nextConfig: NextConfig = {
 export default nextConfig;
 ```
 
-The response has a 401 status and renders your nearest `unauthorized.tsx` file. See [framework errors](/docs/advanced/framework-errors) for how hooks handle it, or [redirect to your sign in page](#redirect-to-the-sign-in-page) instead.
+The response has a 401 status and renders your nearest `unauthorized.tsx` file. The hooks don't render it by default: they set `hasNavigated` and call `onNavigation`, unless you pass [`throwOnNavigation: true`](/docs/advanced/framework-errors). You can also [redirect to your sign in page](#redirect-to-the-sign-in-page) instead.
 
 </Step>
 <Step>
@@ -410,6 +410,10 @@ neonDataApi<Database, "app">(auth, {
 	options: { db: { schema: "app" } },
 });
 ```
+
+<Callout type="warn">
+First add the schema to the **Exposed schemas** of the Data API in the Neon Console. When `public` is the only one exposed, the Data API doesn't reject another schema: it ignores the option and uses `public`, so a query can read or write a table with the same name there.
+</Callout>
 
 ## Transactions
 
