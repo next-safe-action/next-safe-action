@@ -64,10 +64,10 @@ export function Sponsors({
 				<div className="head" data-line="stop">
 					<h2>And some of them help pay for it</h2>
 					<p className="body-text">
-						next-safe-action has been free since the first release in April 2023,{" "}
+						next-safe-action has been free since the first release in April 2023
 						{monthlyDownloads !== null &&
-							`it was downloaded about ${formatNumber(Math.round(monthlyDownloads / 10_000) * 10_000)} times in the last month, `}
-						and one person still writes nearly all of it. These people and companies have paid for part of that time.
+							`, and it was downloaded about ${formatNumber(Math.round(monthlyDownloads / 10_000) * 10_000)} times in the last month`}
+						. These people and companies pay for part of the time that goes into it.
 					</p>
 				</div>
 				{sponsors &&
