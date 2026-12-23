@@ -60,7 +60,11 @@ CREATE TABLE notes (
 	title text NOT NULL,
 	UNIQUE (user_id, title)
 );
+
+ALTER TABLE notes ENABLE ROW LEVEL SECURITY;
 ```
+
+Without a policy, Row-Level Security blocks every role except the owner of the table, which your actions connect with. The table is then already protected if you enable the Data API later.
 
 ### 4. Use it in your actions
 
@@ -86,11 +90,12 @@ When the user is signed out, the middleware calls `unauthorized()` from `next/na
 
 ## Data API
 
-Install `@neon/postgrest-js` and enable the Data API in the Neon Console. The queries run with the `authenticated` role, so give it access to the table, and only to the rows of the signed in user:
+First enable Row-Level Security on every table of the `public` schema: the recommended settings of the Data API let signed in users read and write all of them.
+
+Then install `@neon/postgrest-js` and enable the Data API in the Neon Console. The queries run with the `authenticated` role, so add a policy that gives it access to the rows of the signed in user:
 
 ```sql
 ALTER TABLE notes ALTER COLUMN user_id SET DEFAULT auth.user_id();
-ALTER TABLE notes ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY own_notes ON notes FOR ALL TO authenticated
 	USING (auth.user_id() = user_id)

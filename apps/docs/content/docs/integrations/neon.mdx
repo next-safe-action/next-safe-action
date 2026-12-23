@@ -111,7 +111,11 @@ CREATE TABLE notes (
 	title text NOT NULL,
 	UNIQUE (user_id, title)
 );
+
+ALTER TABLE notes ENABLE ROW LEVEL SECURITY;
 ```
+
+Without a policy, Row-Level Security blocks every role except the owner of the table, which your actions connect with. The table is then already protected if you enable the [Data API](#data-api) later.
 
 </Step>
 <Step>
@@ -292,6 +296,10 @@ The [Neon Data API](https://neon.com/docs/data-api/overview) is a REST interface
 
 ### Enable the Data API
 
+<Callout type="warn">
+First enable Row-Level Security on every table of the `public` schema. The **Grant public schema access** option of the Data API, which Neon recommends, lets signed in users read and write all of them, and the tables that you create later. Without Row-Level Security, they can access the rows of every user.
+</Callout>
+
 In the Neon Console, enable the Data API with Neon Auth as its authentication provider, then copy its URL:
 
 ```bash title=".env.local"
@@ -301,14 +309,12 @@ NEON_DATA_API_URL="https://ep-xxx.apirest.us-east-1.aws.neon.tech/neondb/rest/v1
 </Step>
 <Step>
 
-### Protect the table
+### Give users access to their rows
 
-Signed in users query the database with the `authenticated` role, and `auth.user_id()` returns their id. Give that role access to the [`notes` table](#create-the-notes-table) of the quick start, limited to the rows of the user, and fill in the owner of new rows:
+Signed in users query the database with the `authenticated` role, and `auth.user_id()` returns their id. The [`notes` table](#create-the-notes-table) of the quick start has Row-Level Security enabled and no policy, so they can't access any row yet. Add a policy for their own rows, and let the database fill in the owner of new ones:
 
 ```sql
 ALTER TABLE notes ALTER COLUMN user_id SET DEFAULT auth.user_id();
-
-ALTER TABLE notes ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY own_notes ON notes FOR ALL TO authenticated
 	USING (auth.user_id() = user_id)
@@ -316,10 +322,6 @@ CREATE POLICY own_notes ON notes FOR ALL TO authenticated
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON notes TO authenticated;
 ```
-
-<Callout type="warn">
-Enable Row-Level Security on every table that the `authenticated` role can access. Without it, every signed in user can see all of its rows.
-</Callout>
 
 <Callout>
 Row-Level Security doesn't apply to unique constraints. If `title` alone were unique, a user could find out that someone else already has a note with that title. This is why the constraint includes `user_id`.
