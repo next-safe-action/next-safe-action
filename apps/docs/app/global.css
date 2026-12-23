@@ -9,8 +9,21 @@
 	--font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
+/* Phones in landscape and very short windows. */
+@custom-variant short (@media (height < 500px));
+
 .shiki pre,
 .shiki code {
 	tab-size: 2;
 	-moz-tab-size: 2;
+}
+
+/* The code in a table stays on one line. When a table has no room for it, the table scrolls sideways. */
+.prose td code {
+	white-space: nowrap;
+}
+
+/* A long name in a heading breaks instead of making the page wider than a phone. */
+.prose :is(h2, h3, h4) {
+	overflow-wrap: anywhere;
 }

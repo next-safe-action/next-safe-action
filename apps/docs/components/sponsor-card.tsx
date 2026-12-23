@@ -59,7 +59,7 @@ function SponsorImage({ sponsor, hasRoom }: { sponsor: Sponsor; hasRoom: boolean
 	if (!logo) {
 		return (
 			<span className="flex max-w-[85%] items-center gap-2.5 font-medium">
-				<img src={image} alt="" className={hasRoom ? "size-9 rounded-full" : "size-5 rounded-full"} />
+				<img src={image} alt="" className={hasRoom ? "short:size-6 size-9 rounded-full" : "size-5 rounded-full"} />
 				{hasRoom && showName && <span className="truncate text-base">{name}</span>}
 			</span>
 		);
@@ -75,7 +75,7 @@ function SponsorImage({ sponsor, hasRoom }: { sponsor: Sponsor; hasRoom: boolean
 
 /**
  * A place with a sponsor. The card shows who they are, their tier and their website. Without the card, the same text is
- * under the larger places, and the small ones of the partners have no room for it.
+ * under the larger places, except on short screens, and the small ones of the partners have no room for it.
  */
 export function SponsorPlace({ sponsor, tier, className }: { sponsor: Sponsor; tier: SidebarTier; className: string }) {
 	const { login, name, url, image, since, website } = sponsor;
@@ -130,7 +130,7 @@ export function SponsorPlace({ sponsor, tier, className }: { sponsor: Sponsor; t
 	return (
 		<>
 			{place}
-			<div className={`text-fd-muted-foreground mt-2 flex-col gap-1 text-xs ${WITHOUT_CARD}`}>
+			<div className={`text-fd-muted-foreground mt-2 flex-col gap-1 text-xs ${WITHOUT_CARD} short:hidden`}>
 				<p className="text-fd-foreground font-medium">{tierName}</p>
 				{description && <p className="line-clamp-2">{description}</p>}
 				{links}

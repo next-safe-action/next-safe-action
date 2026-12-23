@@ -24,7 +24,7 @@ export default async function Page(props: { params: Promise<{ slug: string[] }> 
 				container: { className: "pb-4" },
 				footer: <DocsSponsors sponsors={sponsors} className="mt-auto shrink-0 pt-8" />,
 			}}
-			breadcrumb={{ enabled: true }}
+			breadcrumb={{ enabled: true, includeSeparator: true }}
 			footer={{ enabled: true }}
 		>
 			<div className="flex flex-row flex-wrap items-center justify-between gap-x-4 gap-y-2">
