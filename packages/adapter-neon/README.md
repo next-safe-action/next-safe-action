@@ -10,6 +10,7 @@ This adapter offers a way to seamlessly integrate [next-safe-action](https://git
 
 ## Requirements
 
+- Node.js >= `20.19`
 - Next.js >= `16.0.0`
 - next-safe-action >= `8.4.0`
 - @neon/auth >= `0.9.0` and < `1.0.0`
@@ -48,7 +49,20 @@ export const actionClient = createSafeActionClient();
 export const authClient = actionClient.use(neonAuth(auth));
 ```
 
-### 3. Use it in your actions
+### 3. Create a table
+
+The example below writes to a `notes` table with the [Neon serverless driver](https://neon.com/docs/serverless/serverless-driver). Install the driver with `npm i @neondatabase/serverless`, set `DATABASE_URL` to the connection string of your project, and run this in the SQL Editor of the Neon Console:
+
+```sql
+CREATE TABLE notes (
+	id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	user_id text NOT NULL,
+	title text NOT NULL,
+	UNIQUE (user_id, title)
+);
+```
+
+### 4. Use it in your actions
 
 ```ts
 // src/app/actions.ts
@@ -72,7 +86,20 @@ When the user is signed out, the middleware calls `unauthorized()` from `next/na
 
 ## Data API
 
-Install `@neon/postgrest-js`, then add `neonDataApi()` to a client:
+Install `@neon/postgrest-js` and enable the Data API in the Neon Console. The queries run with the `authenticated` role, so give it access to the table, and only to the rows of the signed in user:
+
+```sql
+ALTER TABLE notes ALTER COLUMN user_id SET DEFAULT auth.user_id();
+ALTER TABLE notes ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY own_notes ON notes FOR ALL TO authenticated
+	USING (auth.user_id() = user_id)
+	WITH CHECK (auth.user_id() = user_id);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON notes TO authenticated;
+```
+
+Click **Refresh schema cache** on the Data API page of the Console, then add `neonDataApi()` to a client:
 
 ```ts
 import { neonDataApi } from "@next-safe-action/adapter-neon/data-api";
@@ -120,7 +147,7 @@ export const verifiedClient = actionClient.use(
 ### `neonDataApi<Database>(auth, opts)`
 
 - `auth`: the Neon Auth server instance
-- `opts`: the options of `NeonPostgrestClient`. `dataApiUrl` is required
+- `opts`: the options of `NeonPostgrestClient`. `dataApiUrl` is required. The token of the user always replaces an `Authorization` header set in `options.global.headers`
 
 Both return a middleware function for the `.use()` method of the safe action client.
 

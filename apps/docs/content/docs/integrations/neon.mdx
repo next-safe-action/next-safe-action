@@ -20,7 +20,7 @@ Neon's documentation also calls Neon Auth **Managed Better Auth**. If you host [
 next-safe-action @neon/auth @next-safe-action/adapter-neon
 ```
 
-The adapter needs Next.js 16 or later, because `@neon/auth` does.
+The adapter needs Next.js 16 and Node.js 20.19 or later, because `@neon/auth` does.
 
 ## Quick start
 
@@ -100,15 +100,46 @@ The response has a 401 status and renders your nearest `unauthorized.tsx` file. 
 </Step>
 <Step>
 
-### Use it in your actions
+### Create the `notes` table
 
-This action writes to Postgres with the [Neon serverless driver](https://neon.com/docs/serverless/serverless-driver) (`npm i @neondatabase/serverless`). An ORM works the same way.
+The next actions write to a `notes` table. Create it in the SQL Editor of the Neon Console:
+
+```sql
+CREATE TABLE notes (
+	id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+	user_id text NOT NULL,
+	title text NOT NULL,
+	UNIQUE (user_id, title)
+);
+```
+
+</Step>
+<Step>
+
+### Connect to the database
+
+This guide uses the [Neon serverless driver](https://neon.com/docs/serverless/serverless-driver). An ORM works the same way.
+
+```package-install
+@neondatabase/serverless
+```
+
+Click **Connect** in the Neon Console and copy the connection string to your environment variables:
+
+```bash title=".env.local"
+DATABASE_URL="postgresql://user:password@ep-xxx-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require"
+```
 
 ```ts title="src/lib/db.ts"
 import { neon } from "@neondatabase/serverless";
 
 export const sql = neon(process.env.DATABASE_URL!);
 ```
+
+</Step>
+<Step>
+
+### Use it in your actions
 
 ```ts title="src/app/actions.ts"
 "use server";
@@ -272,15 +303,10 @@ NEON_DATA_API_URL="https://ep-xxx.apirest.us-east-1.aws.neon.tech/neondb/rest/v1
 
 ### Protect the table
 
-Signed in users query the database with the `authenticated` role, and `auth.user_id()` returns their id:
+Signed in users query the database with the `authenticated` role, and `auth.user_id()` returns their id. Give that role access to the [`notes` table](#create-the-notes-table) of the quick start, limited to the rows of the user, and fill in the owner of new rows:
 
 ```sql
-CREATE TABLE notes (
-	id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-	user_id text NOT NULL DEFAULT auth.user_id(),
-	title text NOT NULL,
-	UNIQUE (user_id, title)
-);
+ALTER TABLE notes ALTER COLUMN user_id SET DEFAULT auth.user_id();
 
 ALTER TABLE notes ENABLE ROW LEVEL SECURITY;
 
@@ -367,7 +393,9 @@ Data API queries don't throw: they return their failures in `error`. An action t
 
 The middleware requests a new token once per action, before your code runs. If the user is signed out, or their session was revoked, it calls `unauthorized()`, also without `neonAuth()` before it. If Neon Auth fails, it throws. Add it only to the clients that need it, because the token costs a request.
 
-It takes the same options as `NeonPostgrestClient`. For a schema other than `public`, pass it both as a type and as a value:
+It takes the same options as `NeonPostgrestClient`. The token of the user always replaces an `Authorization` header that you set in `options.global.headers`.
+
+For a schema other than `public`, pass it both as a type and as a value:
 
 ```ts
 neonDataApi<Database, "app">(auth, {

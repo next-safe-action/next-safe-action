@@ -102,6 +102,29 @@ describe("neonDataApi", () => {
 		expect(headers.get("authorization")).toBe("Bearer jwt-1");
 	});
 
+	// `fetchWithToken` of the SDK keeps an existing `Authorization` header: the policies would see another identity.
+	test("the token of the user replaces any other Authorization header", async () => {
+		const { auth } = createMockAuth("jwt-1");
+		const mockFetch = createMockFetch();
+		const headers = { "authorization": "Bearer someone-else", "x-custom": "yes" };
+		const action = createSafeActionClient()
+			.use(neonDataApi(auth, { dataApiUrl, options: { global: { fetch: mockFetch, headers } } }))
+			.action(async ({ ctx }) => {
+				await ctx.dataApi.from("notes").select();
+				await ctx.dataApi.from("notes").select().setHeader("Authorization", "Bearer someone-else");
+			});
+
+		await action();
+
+		expect(mockFetch).toHaveBeenCalledTimes(2);
+		for (const index of [0, 1]) {
+			const sent = requestAt(mockFetch, index).headers;
+			expect(sent.get("authorization")).toBe("Bearer jwt-1");
+			expect(sent.get("x-custom")).toBe("yes");
+			expect(sent.get("x-neon-client-info")).toBeTruthy();
+		}
+	});
+
 	test("signed out: calls unauthorized() before the action runs", async () => {
 		const signedOut = { message: "Unauthorized", status: 401, statusText: "Unauthorized" };
 		const auth = { token: vi.fn().mockResolvedValue({ data: null, error: signedOut }) } as unknown as NeonAuth;

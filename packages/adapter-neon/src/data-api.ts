@@ -1,5 +1,5 @@
 import type { NeonAuth } from "@neon/auth/next/server";
-import { fetchWithToken, NeonPostgrestClient } from "@neon/postgrest-js";
+import { injectClientInfo, NeonPostgrestClient } from "@neon/postgrest-js";
 import type { DefaultSchemaName, NeonPostgrestClientConstructorOptions } from "@neon/postgrest-js";
 import { createMiddleware } from "next-safe-action";
 import type { MiddlewareFn } from "next-safe-action";
@@ -46,12 +46,20 @@ export function neonDataApi<Database = any, SchemaName extends string & keyof Da
 			throw new Error("Neon Auth returned no token: check the base URL of your Neon Auth instance");
 		}
 
+		const authorization = `Bearer ${data.token}`;
+		const baseFetch = options?.global?.fetch ?? fetch;
+
+		// Not `fetchWithToken` of the SDK: it keeps an existing `Authorization` header, for example one from
+		// `options.global.headers`, and the policies would then see another identity.
+		const fetchAsUser: typeof fetch = (input, init) => {
+			const headers = injectClientInfo(init?.headers);
+			headers.set("Authorization", authorization);
+			return baseFetch(input, { ...init, headers });
+		};
+
 		const dataApi = new NeonPostgrestClient<Database, SchemaName>({
 			dataApiUrl,
-			options: {
-				...options,
-				global: { ...options?.global, fetch: fetchWithToken(async () => data.token, options?.global?.fetch) },
-			},
+			options: { ...options, global: { ...options?.global, fetch: fetchAsUser } },
 		});
 
 		return next({ ctx: { dataApi } });
