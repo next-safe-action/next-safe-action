@@ -1,5 +1,11 @@
 # next-safe-action
 
+## 8.7.5
+
+### Patch Changes
+
+- [#496](https://github.com/next-safe-action/next-safe-action/pull/496) [`e59e42b`](https://github.com/next-safe-action/next-safe-action/commit/e59e42bbc147ea363974b32864fc274366f38a10) Thanks [@TheEdoRan](https://github.com/TheEdoRan)! - Fix `useOptimisticStateAction` dropping confirmed changes from the screen in two cases. When overlapping calls ended with one that returned no data (an error, a redirect, or an empty result), `optimisticState` rolled back past the earlier calls that had succeeded. After a `reset`, a discarded result could also reappear while a new queue of calls was still running.
+
 ## 8.7.4
 
 ### Patch Changes
