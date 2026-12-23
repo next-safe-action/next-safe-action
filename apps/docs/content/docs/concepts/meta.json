@@ -1,4 +1,3 @@
 {
-	"title": "Concepts",
 	"pages": ["how-it-works", "action-client", "input-validation", "action-result", "error-handling"]
 }

@@ -1,4 +1,3 @@
 {
-	"title": "Integrations",
 	"pages": ["neon", "react-hook-form", "tanstack-query", "better-auth", "standard-schema"]
 }

@@ -9,6 +9,9 @@
 	--font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
+/* Phones in landscape and very short windows. */
+@custom-variant short (@media (height < 500px));
+
 .shiki pre,
 .shiki code {
 	tab-size: 2;

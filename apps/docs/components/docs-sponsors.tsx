@@ -18,7 +18,8 @@ const EMPTY =
 /**
  * The sponsors on each docs page: under the table of contents on wide screens, and at the bottom of the sidebar on the
  * others. Premier sponsors always show. Special sponsors share one place and take turns in it. Without sponsors, the
- * places stay empty and say what they cost, and the large one offers the premier tier too.
+ * places stay empty and say what they cost, and the large one offers the premier tier too. On short screens the places
+ * are smaller, to leave room for the links of the sidebar.
  */
 export function DocsSponsors({ sponsors, className }: { sponsors: SponsorsByTier | null; className: string }) {
 	const { premier = [], special = [], partner = [] } = sponsors ?? {};
@@ -55,7 +56,7 @@ export function DocsSponsors({ sponsors, className }: { sponsors: SponsorsByTier
 					key={sponsor.login}
 					sponsor={sponsor}
 					tier="premier"
-					className={`mt-3 h-26 rounded-2xl ${PLACE} ${FILLED}`}
+					className={`short:mt-2 short:h-10 short:rounded-xl mt-3 h-26 rounded-2xl ${PLACE} ${FILLED}`}
 				/>
 			))}
 			{shown ? (
@@ -63,12 +64,12 @@ export function DocsSponsors({ sponsors, className }: { sponsors: SponsorsByTier
 					key={shown.login}
 					sponsor={shown}
 					tier="special"
-					className={`mt-3 h-20 rounded-2xl ${PLACE} ${FILLED}`}
+					className={`short:mt-2 short:h-10 short:rounded-xl mt-3 h-20 rounded-2xl ${PLACE} ${FILLED}`}
 				/>
 			) : (
 				<EmptyPlace
 					tiers={premier.length > 0 ? ["special"] : ["premier", "special"]}
-					className={`mt-3 h-20 rounded-2xl ${PLACE} ${EMPTY}`}
+					className={`short:mt-2 short:h-10 short:rounded-xl mt-3 h-20 rounded-2xl ${PLACE} ${EMPTY}`}
 				>
 					<Plus className="size-4 stroke-[1.5]" aria-hidden="true" />
 				</EmptyPlace>
@@ -95,11 +96,11 @@ export function DocsSponsors({ sponsors, className }: { sponsors: SponsorsByTier
 						key={sponsor.login}
 						sponsor={sponsor}
 						tier="partner"
-						className={`h-9 rounded-full ${PLACE} ${FILLED}`}
+						className={`short:h-7 h-9 rounded-full ${PLACE} ${FILLED}`}
 					/>
 				))}
 				{Array.from({ length: Math.max(0, PARTNER_PLACES - partner.length) }, (_, index) => (
-					<EmptyPlace key={index} tiers={["partner"]} className={`h-9 rounded-full ${PLACE} ${EMPTY}`}>
+					<EmptyPlace key={index} tiers={["partner"]} className={`short:h-7 h-9 rounded-full ${PLACE} ${EMPTY}`}>
 						<Plus className="size-3.5 stroke-[1.5]" aria-hidden="true" />
 					</EmptyPlace>
 				))}
