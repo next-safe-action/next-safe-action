@@ -450,9 +450,11 @@ export const spendCredits = authClient
 	.action(async ({ parsedInput: { amount }, ctx }) => {
 		const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 		after(() => pool.end());
+		// Without these listeners, a dropped connection crashes the process: the pool reports it while the client is idle,
+		// and the client while it's in use. The running query still fails.
+		pool.on("error", console.error);
 
 		const client = await pool.connect();
-		// Without a listener, a dropped connection crashes the process. The running query still fails.
 		client.on("error", console.error);
 
 		try {
