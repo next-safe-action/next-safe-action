@@ -630,7 +630,7 @@ export const useOptimisticStateAction = <
 	//                         every optimistic payload in the same commit, so a base derived from
 	//                         it can never double-apply a payload that is still attached.
 	//                         That commit carries only the LAST result of the queue. When it has no
-	//                         `data`, this catches up from `lastServerDataRef` instead.
+	//                         `data`, this catches up from `lastSuccessRef` instead.
 	//   `lastServerDataRef` — what the SERVER GETS. Advances the moment a dispatch settles, before
 	//                         any commit, because the next queued dispatch runs immediately and
 	//                         needs its predecessor's domain state.
@@ -641,6 +641,10 @@ export const useOptimisticStateAction = <
 	const initialStateRef = React.useRef(utils.currentState);
 	const lastConfirmedRef = React.useRef<State>(utils.currentState);
 	const lastServerDataRef = React.useRef<State>(utils.currentState);
+	// The newest `data` a dispatch returned, for as long as neither a fresh `currentState` nor a
+	// `reset` has replaced it. `lastServerDataRef` cannot stand in for it: that one starts at
+	// `currentState`, which is not what is on screen when `initResult` preloads some `data`.
+	const lastSuccessRef = React.useRef<{ data: State } | null>(null);
 	const lastPropRef = React.useRef(utils.currentState);
 	// Identifies the committed result a fresh `currentState` has already superseded, so the prop
 	// wins once and does not get undone on the next render by the same stale result.
@@ -729,8 +733,8 @@ export const useOptimisticStateAction = <
 				// one's.
 				ignoreCommittedDataRef.current = false;
 
-				// Feeds `resolvePrevResult` right away. The visible base may read it only once the queue
-				// has drained, never while payloads are attached. The cast is sound because
+				// `lastServerDataRef` feeds `resolvePrevResult` only, never the visible base, which may
+				// read `lastSuccessRef` but only once the queue has drained. The cast is sound because
 				// `ActionDataFitsState` constrains the call site: when the action returns data, that
 				// data IS the full next `State`.
 				//
@@ -743,6 +747,7 @@ export const useOptimisticStateAction = <
 				// write: either way the server ends up holding what this action just wrote.
 				if (typeof result.data !== "undefined") {
 					lastServerDataRef.current = result.data as unknown as State;
+					lastSuccessRef.current = { data: result.data as unknown as State };
 				}
 
 				// Same precedence as `getActionStatus`: errors win over success.
@@ -762,6 +767,7 @@ export const useOptimisticStateAction = <
 			onReset: (resetGeneration) => {
 				lastConfirmedRef.current = initialStateRef.current;
 				lastServerDataRef.current = initialStateRef.current;
+				lastSuccessRef.current = null;
 				ignoreCommittedDataRef.current = true;
 				// The internal counter is authoritative. Deriving `previous + 1` from rendered state
 				// would leave this one step behind whenever two resets are batched into one render,
@@ -802,14 +808,16 @@ export const useOptimisticStateAction = <
 	//
 	// It is also the only result React commits for the whole queue. When it carries no `data` (an
 	// error, a navigation, an action that returned nothing), the successes before it never commit at
-	// all, and `lastServerDataRef` is the only place that still holds what they confirmed.
+	// all, and `lastSuccessRef` is where the newest of them is kept.
 	const confirmed = propChanged
 		? utils.currentState
 		: base.isExecuting
 			? lastConfirmedRef.current
 			: committedIsFresh && typeof committedData !== "undefined"
 				? committedData
-				: lastServerDataRef.current;
+				: lastSuccessRef.current
+					? lastSuccessRef.current.data
+					: lastConfirmedRef.current;
 
 	// Derived, never assigned during render, for the same reason as `confirmed`: an abandoned
 	// concurrent render must not leave a cut behind that no commit ever agreed to.
@@ -819,6 +827,7 @@ export const useOptimisticStateAction = <
 		if (propChanged) {
 			lastPropRef.current = utils.currentState;
 			lastServerDataRef.current = utils.currentState;
+			lastSuccessRef.current = null;
 			// A revalidated Server Component payload is newer than anything the client folded, so it
 			// wins over the result that is currently committed, once.
 			supersededResultRef.current = base.result;

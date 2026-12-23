@@ -1730,10 +1730,10 @@ describe("useOptimisticStateAction revalidation ordering", () => {
  * commits on its own, before the failure is even sent.
  */
 describe("useOptimisticStateAction queue ending without data", () => {
-	type QueueOptions = { currentState?: Item[]; strict?: boolean };
+	type QueueOptions = { currentState?: Item[]; initResult?: { data: Item[] }; strict?: boolean };
 
 	/** Every dispatch waits for `settleNext`; the input decides the outcome. */
-	function setupQueue({ currentState = seedA, strict = false }: QueueOptions = {}) {
+	function setupQueue({ currentState = seedA, initResult, strict = false }: QueueOptions = {}) {
 		const waiting: Array<() => void> = [];
 		const frames: Item[][] = [];
 		const action = vi.fn<TestStateActionFn>(async (prevResult, input) => {
@@ -1756,7 +1756,11 @@ describe("useOptimisticStateAction queue ending without data", () => {
 
 		const hook = renderHook(
 			(props: { currentState: Item[] }) => {
-				const value = useOptimisticStateAction(action, { currentState: props.currentState, updateFn: appendFn });
+				const value = useOptimisticStateAction(action, {
+					currentState: props.currentState,
+					updateFn: appendFn,
+					initResult,
+				});
 				// Committed frames only, so an intermediate wrong value cannot hide between two asserts.
 				React.useLayoutEffect(() => {
 					frames.push(value.optimisticState);
@@ -1827,6 +1831,19 @@ describe("useOptimisticStateAction queue ending without data", () => {
 		await queue.settleNext();
 
 		expect(queue.result.current.optimisticState).toEqual(["a"]);
+	});
+
+	// `initResult.data` is on screen from the start, but no dispatch produced it, so the server base
+	// does not hold it. Falling back to that base would replace it with `currentState`.
+	test("a queue without a success keeps the data preloaded through initResult", async () => {
+		const queue = setupQueue({ initResult: { data: ["preloaded"] } });
+		expect(queue.result.current.optimisticState).toEqual(["preloaded"]);
+
+		await queue.execute("serverError", "noData");
+		await queue.settleNext();
+		await queue.settleNext();
+
+		expect(queue.result.current.optimisticState).toEqual(["preloaded"]);
 	});
 
 	test("behaves the same under StrictMode", async () => {
