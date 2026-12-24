@@ -1,10 +1,6 @@
 /* The landing page is black, white and neutral greys. Colour comes only from avatars, logos and the sponsor heart. */
 html:has(.landing) {
-	--color-fd-background: #fff;
 	scroll-padding-top: 88px;
-}
-html.dark:has(.landing) {
-	--color-fd-background: #000;
 }
 @media (prefers-reduced-motion: no-preference) {
 	html:has(.landing) {
@@ -74,6 +70,7 @@ html.dark:has(.landing) {
  * Avoid animating `transform` on controls with more of the page below them. The browser gives the moving part a layer of its own, and then has to draw all
  * that comes after it on the page again, which made the section below flash. Use `left`, or change without a transition.
  */
+/* The colours that the docs share are also in `global.css`. Change them together. */
 .landing {
 	--bg: #fff;
 	--fg: #000;

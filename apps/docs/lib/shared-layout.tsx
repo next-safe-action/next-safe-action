@@ -1,7 +1,9 @@
 import type { BaseLayoutProps } from "fumadocs-ui/layouts/shared";
+import { ThemeSwitch } from "@/components/theme-switch";
 
 export const baseLayoutOptions: BaseLayoutProps = {
 	githubUrl: "https://github.com/next-safe-action/next-safe-action",
+	slots: { themeSwitch: ThemeSwitch },
 	nav: {
 		title: (
 			<>

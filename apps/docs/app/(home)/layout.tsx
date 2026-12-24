@@ -24,6 +24,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
 		<HomeLayout
 			className="landing-layout"
 			links={links}
+			slots={baseLayoutOptions.slots}
 			nav={{ ...baseLayoutOptions.nav, transparentMode: "top", children: <NavStar stars={stars} /> }}
 		>
 			{children}

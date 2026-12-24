@@ -1,0 +1,143 @@
+/* In a layer, so the classes that the layouts of Fumadocs give to the button win. */
+@layer components {
+	.theme-switch-button {
+		display: inline-flex;
+		align-items: center;
+		overflow: hidden;
+		padding: 4px;
+		border-width: 1px;
+		border-radius: 99px;
+
+		> * {
+			border-radius: 99px;
+		}
+	}
+}
+
+/*
+ * The sun and the moon have a slot each, and the thumb is behind the one in use. For the system theme the thumb covers both, and the two roll towards the
+ * middle until the moon holds the sun.
+ *
+ * While the theme changes, next-themes turns all the transitions off with `* { transition: none !important }`. The ones here have to win over that.
+ */
+.theme-switch {
+	--ease-roll: cubic-bezier(0.3, 1.35, 0.5, 1);
+	position: relative;
+	display: block;
+	flex: none;
+	width: 52px;
+	height: 26px;
+	color: var(--color-fd-muted-foreground);
+
+	svg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		fill: currentColor;
+	}
+	line {
+		stroke: currentColor;
+		stroke-width: 1.2;
+		stroke-linecap: round;
+	}
+}
+.theme-switch-thumb {
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	background: var(--color-fd-accent);
+}
+.theme-switch-sun {
+	transform: translate(13px, 13px);
+}
+.theme-switch-moon {
+	transform: translate(39px, 13px);
+}
+.theme-switch-bite {
+	cx: 3.2px;
+	cy: -3.2px;
+	r: 4.9px;
+}
+
+.theme-switch[data-theme="light"] {
+	.theme-switch-thumb {
+		right: 26px;
+	}
+	.theme-switch-sun {
+		color: var(--color-fd-accent-foreground);
+	}
+}
+.theme-switch[data-theme="dark"] {
+	.theme-switch-thumb {
+		left: 26px;
+	}
+	.theme-switch-moon {
+		color: var(--color-fd-accent-foreground);
+	}
+}
+.theme-switch[data-theme="system"] {
+	color: var(--color-fd-accent-foreground);
+
+	/* Half a turn brings the rays from the right to the left. The others would be behind the moon. */
+	.theme-switch-sun {
+		transform: translate(23.7px, 13px) rotate(180deg);
+	}
+	.theme-switch-sun g:nth-of-type(n + 3):nth-of-type(-n + 7) line {
+		opacity: 0;
+		transform: translateX(-2px);
+	}
+	.theme-switch-moon {
+		transform: translate(26.9px, 13px) rotate(-135deg) scale(1.14);
+	}
+	.theme-switch-bite {
+		cx: 2.5px;
+		cy: -2.5px;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.theme-switch {
+		.theme-switch-sun,
+		.theme-switch-moon {
+			transition:
+				transform 0.6s var(--ease-roll),
+				color 0.25s !important;
+		}
+		.theme-switch-bite {
+			transition:
+				cx 0.6s ease-out,
+				cy 0.6s ease-out !important;
+		}
+		line {
+			transition:
+				opacity 0.25s,
+				transform 0.35s ease-out !important;
+		}
+		/* The edge in front moves first and the other one follows, so the thumb stretches on its way. */
+		.theme-switch-thumb {
+			transition:
+				left 0.45s cubic-bezier(0.3, 0, 0.1, 1),
+				right 0.45s cubic-bezier(0.3, 0, 0.1, 1) !important;
+		}
+	}
+	.theme-switch[data-theme="light"] .theme-switch-thumb {
+		transition-duration: 0.25s, 0.5s !important;
+	}
+	.theme-switch[data-theme="dark"] .theme-switch-thumb {
+		transition-duration: 0.5s, 0.25s !important;
+	}
+}
+
+::view-transition-old(theme-switch) {
+	display: none;
+}
+::view-transition-new(theme-switch) {
+	animation: none;
+}
+/* The page takes no clicks during its fade, so the fade is short enough for a quick second click. */
+::view-transition-group(*),
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: 0.15s;
+}
