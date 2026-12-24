@@ -94,6 +94,10 @@ Next.js 14 or later with the App Router, React 18.2 or later, and TypeScript 5 o
 
 <!-- sponsors:start -->
 <p align="center">
+  <a href="https://github.com/sponsors/TheEdoRan"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/labels/sponsor-dark.svg"><img src="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/labels/sponsor-light.svg" alt="Sponsors" title="Sponsors"></picture></a><br>
+  <a href="https://neon.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/companies/neondatabase-dark.svg"><img src="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/companies/neondatabase-light.svg" alt="Neon" title="Neon"></picture></a>
+</p>
+<p align="center">
   <a href="https://github.com/sponsors/TheEdoRan"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/labels/supporter-dark.svg"><img src="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/labels/supporter-light.svg" alt="Supporters" title="Supporters"></picture></a><br>
   <a href="https://github.com/sponsors/TheEdoRan"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/next-safe-action/supporter-dark.svg"><img src="https://raw.githubusercontent.com/TheEdoRan/sponsors-data/main/generated/next-safe-action/supporter-light.svg" alt="Supporters" title="Supporters"></picture></a>
 </p>
