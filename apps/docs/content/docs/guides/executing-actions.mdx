@@ -3,12 +3,11 @@ title: Executing actions
 description: Choose the right execution method for your use case.
 ---
 
-There are four ways to execute a safe action from a Client Component. Each approach serves different needs:
+There are three main ways to execute a safe action from a Client Component. Each approach serves different needs:
 
-<picture>
-	<source srcSet="/img/diagrams/execution-method-decision-dark.svg" media="(prefers-color-scheme: dark)" />
-	<img src="/img/diagrams/execution-method-decision-light.svg" alt="Three execution methods: Direct Call, useAction, Form Action" />
-</picture>
+<ExecutionMethodDiagram
+	alt="Does the form have to work without JavaScript? If yes, use a form action. If not, does the UI show the status, run callbacks or update optimistically? If yes, use useAction or one of the other hooks. If not, call the action directly."
+/>
 
 ## Comparison
 

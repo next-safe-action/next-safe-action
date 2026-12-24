@@ -52,10 +52,9 @@ export default function MyComponent() {
 
 The `status` property transitions through these states:
 
-<picture>
-	<source srcSet="/img/diagrams/hook-status-lifecycle-dark.svg" media="(prefers-color-scheme: dark)" />
-	<img src="/img/diagrams/hook-status-lifecycle-light.svg" alt="Hook status lifecycle: idle → executing → hasSucceeded / hasErrored / hasNavigated" />
-</picture>
+<HookStatusDiagram
+	alt="The status starts as idle. execute() makes it executing, and then it becomes hasSucceeded, hasErrored or hasNavigated. From there execute() makes it executing again, and reset() makes it idle."
+/>
 
 The boolean shortcuts (`isExecuting`, `hasSucceeded`, etc.) are derived from `status` for convenience.
 

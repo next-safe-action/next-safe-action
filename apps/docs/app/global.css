@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "fumadocs-ui/css/lib/default-colors.css";
 @import "fumadocs-ui/css/preset.css";
+@import "../components/diagrams.css";
 @import "../components/theme-switch.css";
 
 @source "../node_modules/fumadocs-ui/dist/**/*.js";

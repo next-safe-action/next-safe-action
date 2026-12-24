@@ -7,10 +7,9 @@ description: Understand the action lifecycle, middleware pipeline, and entry poi
 
 When you call a safe action, it goes through a well-defined pipeline on the server before returning a result to the client:
 
-<picture>
-	<source srcSet="/img/diagrams/action-lifecycle-dark.svg" media="(prefers-color-scheme: dark)" />
-	<img src="/img/diagrams/action-lifecycle-light.svg" alt="Action lifecycle diagram showing: Client Call → Middleware → Validate Input → Validated Middleware → Server Code → Validate Output" />
-</picture>
+<ActionLifecycleDiagram
+	alt="The action lifecycle: action call on the client → middleware → validate input → validated middleware → server code → validate output on the server → result on the client. A step that fails skips the ones after it, and its error becomes the result."
+/>
 
 1. **Client Call**: the action function is called from a Client Component (directly, via `useAction`, or via a form)
 2. **Middleware**: the `use()` middleware stack runs in order, each layer can short-circuit or extend the context
@@ -37,10 +36,9 @@ Server code (your action function) **never runs on the client**. Next.js ensures
 
 Middleware functions wrap your server code like layers of an onion. Each middleware can run code **before** calling `next()`, and **after** the inner layers complete:
 
-<picture>
-	<source srcSet="/img/diagrams/middleware-pipeline-dark.svg" media="(prefers-color-scheme: dark)" />
-	<img src="/img/diagrams/middleware-pipeline-light.svg" alt="Middleware pipeline diagram showing nested layers: Logging wraps Auth wraps Server Code" />
-</picture>
+<MiddlewareLayersDiagram
+	alt="The layers of the example below, from top to bottom: logging starts the timer and calls next() → auth reads the session and calls next() with the user in the context → the server code runs → auth passes the result on → logging prints the duration."
+/>
 
 ```ts title="Example: Two middleware layers"
 const actionClient = createSafeActionClient()

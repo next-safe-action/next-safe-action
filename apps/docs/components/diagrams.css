@@ -1,0 +1,476 @@
+/* The lines of the diagrams. A line with a side to go to ends with the tip of an arrow. */
+@utility diagram-line-x {
+	min-width: 20px;
+	min-height: 0;
+	&::before {
+		inset: calc(50% - 0.75px) 3px auto;
+		width: auto;
+		height: 1.5px;
+	}
+	&::after {
+		inset: calc(50% - 4px) 3px auto auto;
+		rotate: 45deg;
+	}
+	&.diagram-back::after {
+		inset: calc(50% - 4px) auto auto 3px;
+		rotate: -135deg;
+	}
+	> span {
+		inset: auto 0 calc(50% + 5px);
+		text-align: center;
+	}
+}
+@utility diagram-line-y {
+	min-width: 0;
+	min-height: 28px;
+	&::before {
+		inset: 3px auto 3px calc(50% - 0.75px);
+		width: 1.5px;
+		height: auto;
+	}
+	&::after {
+		inset: auto auto 3px calc(50% - 4px);
+		rotate: 135deg;
+	}
+	&.diagram-back::after {
+		inset: 3px auto auto calc(50% - 4px);
+		rotate: -45deg;
+	}
+	> span {
+		inset: calc(50% - 9px) auto auto calc(50% + 9px);
+		text-align: start;
+	}
+}
+
+.diagram {
+	container-type: inline-size;
+	margin-block: 24px;
+	padding: 14px 12px;
+	border: 1px solid var(--color-fd-border);
+	border-radius: 16px;
+	font-size: 13px;
+	line-height: 18px;
+
+	b {
+		display: block;
+		font-weight: 600;
+	}
+	code {
+		font-family: var(--font-mono);
+		font-size: 11.5px;
+	}
+	p,
+	small,
+	.diagram-node {
+		color: var(--color-fd-muted-foreground);
+	}
+	b {
+		color: var(--color-fd-foreground);
+	}
+}
+.diagram-node {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 2px;
+	min-width: 0;
+	padding: 10px 12px;
+	border: 1px solid var(--color-fd-border);
+	border-radius: 10px;
+	background: var(--color-fd-card);
+	text-align: center;
+}
+/* The code that the reader writes. */
+.diagram .diagram-strong {
+	border-color: var(--color-fd-foreground);
+	background: var(--color-fd-foreground);
+	color: color-mix(in srgb, var(--color-fd-background) 78%, var(--color-fd-foreground));
+	b {
+		color: var(--color-fd-background);
+	}
+}
+.diagram-arrow {
+	@apply diagram-line-y;
+	position: relative;
+	display: block;
+	flex: none;
+	&::before,
+	&::after {
+		content: "";
+		position: absolute;
+	}
+	&::before {
+		background: var(--color-fd-ring);
+	}
+	&::after {
+		width: 8px;
+		height: 8px;
+		border: solid var(--color-fd-ring);
+		border-width: 1.5px 1.5px 0 0;
+	}
+	> span {
+		position: absolute;
+		color: var(--color-fd-muted-foreground);
+		font-family: var(--font-mono);
+		font-size: 11px;
+		white-space: nowrap;
+	}
+}
+.diagram-wide {
+	display: none;
+}
+
+/* Action lifecycle */
+.diagram-lane {
+	display: flex;
+	flex-direction: column;
+}
+.diagram-narrow p {
+	margin-top: 10px;
+	text-align: center;
+	text-wrap: balance;
+}
+.diagram-network {
+	position: relative;
+	&::before {
+		content: "";
+		position: absolute;
+		inset: 50% 0 auto;
+		border-top: 1.5px dashed var(--color-fd-border);
+	}
+	.diagram-arrow {
+		min-height: 60px;
+	}
+	small {
+		position: absolute;
+		inset: 0 0 0 4px;
+		display: flex;
+		flex-direction: column;
+		justify-content: space-evenly;
+		font-size: 12px;
+	}
+}
+
+/* Middleware layers */
+.diagram-layer {
+	padding: 10px 12px;
+	border: 1px solid var(--color-fd-border);
+	border-radius: 14px;
+	> p {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0 12px;
+	}
+	.diagram-layer {
+		background: var(--color-fd-card);
+	}
+	> .diagram-arrow {
+		min-height: 32px;
+	}
+}
+
+/* Error types */
+.diagram-errors > .diagram-node {
+	display: none;
+}
+.diagram-branches {
+	display: grid;
+	gap: 12px;
+	> .diagram-node {
+		position: relative;
+		justify-content: flex-start;
+		padding: 12px;
+	}
+	ul {
+		flex: 1;
+		margin-top: 6px;
+		text-wrap: balance;
+	}
+	li + li {
+		margin-top: 4px;
+	}
+	.diagram-end {
+		padding: 6px 8px;
+		border-radius: 7px;
+		background: var(--color-fd-background);
+		color: var(--color-fd-foreground);
+	}
+}
+
+/* Client hierarchy */
+.diagram-clients {
+	display: grid;
+	grid-template-columns: auto 1fr auto;
+}
+.diagram-client {
+	display: contents;
+	> .diagram-arrow:not(.diagram-to-action) {
+		grid-column: 1;
+	}
+	> .diagram-node:not(.diagram-strong) {
+		grid-column: 1;
+	}
+	> .diagram-to-action {
+		@apply diagram-line-x;
+		> span {
+			display: none;
+		}
+	}
+	> .diagram-strong {
+		align-self: center;
+	}
+}
+
+/* Execution methods */
+.diagram-methods {
+	display: grid;
+	grid-template-columns: 1fr 44px 1fr;
+	> .diagram-arrow:not(.diagram-no) {
+		@apply diagram-line-x;
+	}
+	> .diagram-no {
+		grid-column: 1;
+		min-height: 36px;
+	}
+	> .diagram-question {
+		grid-column: 1;
+		border-style: dashed;
+		background: none;
+		color: var(--color-fd-foreground);
+	}
+	> .diagram-node:last-child {
+		grid-column: 1;
+	}
+}
+
+/* Hook status */
+.diagram-status {
+	--gap: 62px;
+	display: grid;
+	.diagram-arrow > span {
+		font-size: 10px;
+	}
+	grid-template-columns: 1fr var(--gap) 1fr var(--gap) 1fr;
+	> .diagram-arrow:not(.diagram-down) {
+		@apply diagram-line-x;
+	}
+	> .diagram-node {
+		padding-inline: 0;
+	}
+	> .diagram-down {
+		grid-row: 2;
+		min-height: 44px;
+		&:not(.diagram-back) {
+			grid-column: 3;
+		}
+	}
+}
+/* Goes up from the last outcome and turns left into `executing`. The arrow is here only for its tip and its label. */
+.diagram-again {
+	grid-area: 1 / 4 / 3 / 6;
+	margin: 19px calc((100% - var(--gap)) / 2) 3px 3px;
+	border: solid var(--color-fd-ring);
+	border-width: 1.5px 1.5px 0 0;
+	border-top-right-radius: 12px;
+	.diagram-arrow {
+		@apply diagram-line-x;
+		height: 20px;
+		margin: -10.75px 0 0 -3px;
+		&::before {
+			display: none;
+		}
+		> span {
+			right: auto;
+			width: var(--gap);
+		}
+	}
+}
+.diagram-outcomes {
+	grid-column: 1 / -1;
+	display: grid;
+	gap: 8px;
+	padding: 8px;
+	border: 1px dashed var(--color-fd-border);
+	border-radius: 14px;
+}
+
+/* Middleware flow */
+.diagram-step > .diagram-node,
+.diagram-flow > .diagram-node {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	> b,
+	> code,
+	> span:only-of-type {
+		grid-column: 1 / -1;
+	}
+	> span {
+		margin-top: 4px;
+	}
+}
+.diagram-both {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	> .diagram-arrow {
+		min-height: 34px;
+	}
+}
+
+@container (min-width: 620px) {
+	.diagram-wide {
+		display: block;
+	}
+	.diagram-narrow {
+		display: none;
+	}
+	.diagram-arrow:not(.diagram-down) {
+		@apply diagram-line-x;
+	}
+
+	.diagram-lane,
+	.diagram-network {
+		display: grid;
+		grid-template-columns: 1fr 22px 1fr 22px 1fr 22px 1fr 22px 1fr;
+	}
+	.diagram-lane > .diagram-wide {
+		grid-column: 2 / -1;
+		display: grid;
+		grid-template-columns: subgrid;
+		align-items: center;
+		p {
+			grid-column: 2 / 7;
+			text-align: center;
+			text-wrap: balance;
+		}
+		.diagram-node {
+			grid-column: 8;
+		}
+	}
+	.diagram-lane .diagram-node {
+		padding-inline: 6px;
+	}
+	.diagram-network > .diagram-back {
+		grid-column: 9;
+	}
+	.diagram-network small {
+		align-items: center;
+	}
+
+	.diagram-layer {
+		padding: 12px 20px;
+	}
+
+	.diagram-errors > .diagram-node {
+		display: flex;
+		width: 200px;
+		margin-inline: auto;
+	}
+	.diagram-branches {
+		position: relative;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 16px;
+		padding-top: 44px;
+		/* From the root down, then from the middle of the first branch to the middle of the last one. */
+		&::before,
+		&::after {
+			content: "";
+			position: absolute;
+			background: var(--color-fd-ring);
+		}
+		&::before {
+			top: 0;
+			left: calc(50% - 0.75px);
+			width: 1.5px;
+			height: 20px;
+		}
+		&::after {
+			top: 20px;
+			inset-inline: calc((100% - 32px) / 6 - 0.75px);
+			height: 1.5px;
+		}
+		> .diagram-node::before {
+			content: "";
+			position: absolute;
+			bottom: calc(100% + 1px);
+			left: calc(50% - 0.75px);
+			width: 1.5px;
+			height: 24px;
+			background: var(--color-fd-ring);
+		}
+	}
+
+	.diagram-clients {
+		grid-template-columns: 1fr 56px 1fr 56px 1fr;
+		.diagram-node {
+			padding-inline: 4px;
+		}
+	}
+	.diagram-client {
+		> .diagram-node:not(.diagram-strong) {
+			grid-area: 1 / var(--column);
+		}
+		> .diagram-arrow:not(.diagram-to-action) {
+			grid-area: 1 / calc(var(--column) - 1);
+		}
+		> .diagram-to-action {
+			@apply diagram-line-y;
+			grid-area: 2 / var(--column);
+			min-height: 36px;
+			> span {
+				display: block;
+			}
+		}
+		> .diagram-strong {
+			grid-area: 3 / var(--column);
+		}
+	}
+
+	.diagram-methods {
+		grid-template-columns: 1fr 72px 1fr;
+	}
+
+	.diagram-status {
+		--gap: 88px;
+		.diagram-arrow > span {
+			font-size: 11px;
+		}
+	}
+	.diagram-outcomes {
+		grid-template-columns: repeat(3, 1fr);
+	}
+
+	.diagram-flow {
+		display: flex;
+		> .diagram-node {
+			flex: 1;
+			align-content: center;
+		}
+	}
+	.diagram-step {
+		display: flex;
+		flex: 1.45;
+		> .diagram-node {
+			flex: 1;
+			grid-template-columns: 1fr;
+			grid-template-rows: 18px 18px 1fr 1fr;
+			padding: 10px 6px;
+			> span {
+				display: grid;
+				min-height: 44px;
+				margin-top: 6px;
+				place-items: center;
+			}
+			> span + span {
+				margin-top: 0;
+				border-top: 1px solid var(--color-fd-border);
+			}
+		}
+	}
+	.diagram-both {
+		flex: none;
+		grid-template-columns: 60px;
+		grid-template-rows: 1fr 1fr;
+		padding: 56px 0 10px;
+	}
+}
