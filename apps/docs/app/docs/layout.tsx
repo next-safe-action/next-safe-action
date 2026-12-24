@@ -29,6 +29,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
 		<DocsLayout
 			tree={tree}
 			nav={baseLayoutOptions.nav}
+			slots={baseLayoutOptions.slots}
 			links={links}
 			// The table of contents, which has the sponsors, is hidden below the xl breakpoint.
 			sidebar={{ footer: <DocsSponsors sponsors={sponsors} className="mt-3 xl:hidden" /> }}

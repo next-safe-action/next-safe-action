@@ -5,10 +5,9 @@ description: A unified guide to validation errors, server errors, and framework 
 
 next-safe-action has three categories of errors, each handled differently:
 
-<picture>
-	<source srcSet="/img/diagrams/error-taxonomy-dark.svg" media="(prefers-color-scheme: dark)" />
-	<img src="/img/diagrams/error-taxonomy-light.svg" alt="Error taxonomy: Action Errors splits into Validation Errors, Server Errors, and Framework Errors" />
-</picture>
+<ErrorTypesDiagram
+	alt="Validation errors come from an input that does not match the schema or from returnValidationErrors(), and end in result.validationErrors. Server errors come from any other error, after handleServerError(), or from returnServerError() as they are, and end in result.serverError. Framework errors come from redirect(), notFound(), forbidden() and unauthorized(), and make Next.js navigate."
+/>
 
 ## Validation errors
 
@@ -23,7 +22,7 @@ result.validationErrors;
 
 Validation errors are produced in two ways:
 
-1. **Automatically**: when Standard Schema validation fails on input or bind args
+1. **Automatically**: when Standard Schema validation fails on the input
 2. **Manually**: when you call `returnValidationErrors()` in your server code (e.g., "email already taken")
 
 ```ts
@@ -44,6 +43,10 @@ export const signUp = actionClient
 
 <Callout>
 `returnValidationErrors` actually **throws** internally (it never returns), which ensures the remaining server code doesn't execute.
+</Callout>
+
+<Callout>
+Invalid [bind args](/docs/advanced/bind-arguments) do not appear in `result.validationErrors`. They are passed to `handleServerError` and become `result.serverError`, the same as metadata and output that do not match their schemas. If the main input is invalid too, the result has only its `validationErrors`: see [error precedence](#error-precedence).
 </Callout>
 
 See [Input Validation](/docs/concepts/input-validation) for error shapes and [Custom Validation Errors](/docs/advanced/custom-validation-errors) for advanced formatting.

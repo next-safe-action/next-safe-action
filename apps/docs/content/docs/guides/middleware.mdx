@@ -9,10 +9,9 @@ Middleware lets you run code before and after your action's server code. Common 
 
 Middleware functions wrap your server code in layers. Each layer calls `next()` to invoke the next layer, and the result flows back outward:
 
-<picture>
-	<source srcSet="/img/diagrams/middleware-execution-flow-dark.svg" media="(prefers-color-scheme: dark)" />
-	<img src="/img/diagrams/middleware-execution-flow-light.svg" alt="Middleware execution flow: Logging MW calls next() → Auth MW calls next() → Server Code returns → results flow back" />
-</picture>
+<MiddlewareFlowDiagram
+	alt="Logging starts the timer and calls next() → auth checks the session and calls next() → the input is validated, and validated middleware checks it and calls next() → the server code runs and returns the data. The result then goes back through validated middleware and auth to logging, which logs the duration."
+/>
 
 ## Building middleware step by step
 

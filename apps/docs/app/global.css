@@ -1,12 +1,65 @@
 @import "tailwindcss";
-@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/lib/default-colors.css";
 @import "fumadocs-ui/css/preset.css";
+@import "../components/diagrams.css";
+@import "../components/theme-switch.css";
 
 @source "../node_modules/fumadocs-ui/dist/**/*.js";
 
 @theme {
 	--font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
 	--font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* The palette of the landing page, from `.landing` in `landing.css`. Change them together. */
+:root {
+	--color-fd-background: #fff;
+	--color-fd-foreground: #000;
+	--color-fd-muted: #f4f4f4;
+	--color-fd-muted-foreground: #6a6a6a;
+	--color-fd-popover: #fff;
+	--color-fd-popover-foreground: #000;
+	--color-fd-card: #f4f4f4;
+	--color-fd-card-foreground: #000;
+	--color-fd-border: #dedede;
+	--color-fd-primary: #000;
+	--color-fd-primary-foreground: #fff;
+	--color-fd-secondary: #f4f4f4;
+	--color-fd-secondary-foreground: #000;
+	--color-fd-accent: #e2e2e2;
+	--color-fd-accent-foreground: #000;
+	--color-fd-ring: #8f8f8f;
+}
+.dark {
+	--color-fd-background: #000;
+	--color-fd-foreground: #fff;
+	--color-fd-muted: #131313;
+	--color-fd-muted-foreground: #8c8c8c;
+	--color-fd-popover: #000;
+	--color-fd-popover-foreground: #fff;
+	--color-fd-card: #131313;
+	--color-fd-card-foreground: #fff;
+	--color-fd-border: #2e2e2e;
+	--color-fd-primary: #fff;
+	--color-fd-primary-foreground: #000;
+	--color-fd-secondary: #131313;
+	--color-fd-secondary-foreground: #fff;
+	--color-fd-accent: #262626;
+	--color-fd-accent-foreground: #fff;
+	--color-fd-ring: #5c5c5c;
+}
+
+/* On the landing page only panels have a colour of their own. The sidebar is a part of the page. */
+#nd-sidebar {
+	background: var(--color-fd-background);
+}
+
+/* Tailwind leaves the default cursor on buttons. */
+@layer base {
+	button:not(:disabled, [aria-disabled="true"]),
+	summary {
+		cursor: pointer;
+	}
 }
 
 /* Phones in landscape and very short windows. */

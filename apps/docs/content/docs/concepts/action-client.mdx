@@ -59,15 +59,14 @@ This means you can safely build on top of any client without worrying about side
 
 In real applications, you typically create a tree of clients with increasingly specific middleware:
 
-<picture>
-	<source srcSet="/img/diagrams/client-hierarchy-dark.svg" media="(prefers-color-scheme: dark)" />
-	<img src="/img/diagrams/client-hierarchy-light.svg" alt="Client hierarchy: actionClient → authClient / publicClient, authClient → adminClient" />
-</picture>
+<ClientHierarchyDiagram
+	alt="Three clients, each made from the one before with use(): actionClient handles server errors and defines getPublicData, authClient needs a session, adds user to the context and defines updateProfile, adminClient needs the admin role, adds isAdmin to the context and defines deleteUser."
+/>
 
 ```ts title="src/lib/safe-action.ts"
 import { createSafeActionClient } from "next-safe-action";
 
-// Base client: error handling, logging, metadata
+// Base client: error handling
 export const actionClient = createSafeActionClient({
 	handleServerError(e) {
 		console.error("Action error:", e.message);

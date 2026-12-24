@@ -3,12 +3,11 @@ title: Executing actions
 description: Choose the right execution method for your use case.
 ---
 
-There are four ways to execute a safe action from a Client Component. Each approach serves different needs:
+There are three main ways to execute a safe action from a Client Component. Each approach serves different needs:
 
-<picture>
-	<source srcSet="/img/diagrams/execution-method-decision-dark.svg" media="(prefers-color-scheme: dark)" />
-	<img src="/img/diagrams/execution-method-decision-light.svg" alt="Three execution methods: Direct Call, useAction, Form Action" />
-</picture>
+<ExecutionMethodDiagram
+	alt="Does the form have to work without JavaScript? If yes, use a form action. If not, does the UI show the status, run callbacks or update optimistically? If yes, use useAction or one of the other hooks. If not, call the action directly."
+/>
 
 ## Comparison
 
@@ -27,7 +26,7 @@ export const greetUser = actionClient
 	});
 ```
 
-Here's how each method calls it:
+Here's how each method calls it (a form needs a slightly different version of the action):
 
 <Tabs items={["Direct call", "useAction", "Form action"]} persist>
 <Tab value="Direct call">
@@ -79,14 +78,34 @@ export default function Page() {
 </Tab>
 <Tab value="Form action">
 
+`useActionState` calls the action with the previous result and the `FormData` of the form, so this method needs a version of the action made with `.stateAction()` and a schema that accepts `FormData`, here from `zod-form-data`:
+
+```package-install
+zod-form-data
+```
+
+```ts title="src/app/actions.ts"
+"use server";
+
+import { z } from "zod";
+import { zfd } from "zod-form-data";
+import { actionClient } from "@/lib/safe-action";
+
+export const greetUserForm = actionClient
+	.inputSchema(zfd.formData({ name: zfd.text(z.string()) }))
+	.stateAction(async ({ parsedInput }) => {
+		return { greeting: `Hello, ${parsedInput.name}!` };
+	});
+```
+
 ```tsx title="src/app/page.tsx"
 "use client";
 
 import { useActionState } from "react";
-import { greetUser } from "./actions";
+import { greetUserForm } from "./actions";
 
 export default function Page() {
-	const [result, dispatch] = useActionState(greetUser, {});
+	const [result, dispatch] = useActionState(greetUserForm, {});
 
 	return (
 		<form action={dispatch}>
