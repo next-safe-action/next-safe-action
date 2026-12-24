@@ -220,7 +220,7 @@ export function ExecutionMethodDiagram({ alt }: DiagramProps) {
 			<Arrow label="yes" />
 			<Node title="useAction and the other hooks" code="execute(input)" />
 			<Arrow down label="no" className="diagram-no" />
-			<Node title="Direct call" code="await greetUser(input)" />
+			<Node title="Direct call" code="await action(input)" />
 		</Diagram>
 	);
 }

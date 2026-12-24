@@ -129,15 +129,18 @@
 	}
 }
 
-::view-transition-old(theme-switch) {
-	display: none;
-}
-::view-transition-new(theme-switch) {
-	animation: none;
-}
-/* The page takes no clicks during its fade, so the fade is short enough for a quick second click. */
-::view-transition-group(*),
-::view-transition-old(root),
-::view-transition-new(root) {
-	animation-duration: 0.15s;
+/* The browser replaces the colours here, and the thumb would get the one of the button. */
+@media (forced-colors: active) {
+	.theme-switch {
+		color: ButtonText;
+		forced-color-adjust: none;
+	}
+	.theme-switch-thumb {
+		background: Highlight;
+	}
+	.theme-switch[data-theme="system"],
+	.theme-switch[data-theme="light"] .theme-switch-sun,
+	.theme-switch[data-theme="dark"] .theme-switch-moon {
+		color: HighlightText;
+	}
 }

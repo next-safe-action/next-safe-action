@@ -1,8 +1,7 @@
 "use client";
 
 import { useTheme } from "fumadocs-ui/provider/base";
-import { useId, useRef, useSyncExternalStore } from "react";
-import { flushSync } from "react-dom";
+import { useId, useSyncExternalStore } from "react";
 
 const RAY_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
 
@@ -29,24 +28,6 @@ export function ThemeSwitch({ className }: { className?: string }) {
 	);
 	const current = mounted ? (theme ?? "system") : "system";
 	const biteId = useId();
-	const lastTransition = useRef<ViewTransition>(null);
-
-	const onClick = (button: HTMLButtonElement) => {
-		const next = getNextTheme(theme);
-		const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-		if (next === "system" || reducedMotion || !document.startViewTransition) {
-			setTheme(next);
-			return;
-		}
-
-		// The page fades to the other theme. With a name of its own the button stays out of that, and plays its animation on top.
-		button.style.viewTransitionName = "theme-switch";
-		const transition = document.startViewTransition(() => flushSync(() => setTheme(next)));
-		lastTransition.current = transition;
-		void transition.finished.finally(() => {
-			if (lastTransition.current === transition) button.style.viewTransitionName = "";
-		});
-	};
 
 	return (
 		<button
@@ -55,7 +36,8 @@ export function ThemeSwitch({ className }: { className?: string }) {
 			aria-label={`Theme: ${current}`}
 			title={`Theme: ${current}`}
 			className={`theme-switch-button ${className ?? ""}`}
-			onClick={(event) => onClick(event.currentTarget)}
+			// No view transition for the page: the browser drops the clicks during one, and the next theme can be two clicks away.
+			onClick={() => setTheme(getNextTheme(theme))}
 		>
 			{/* The server does not know the saved theme. The new key replaces the elements, so the saved theme shows up without an animation. */}
 			<span key={mounted ? "client" : "server"} className="theme-switch" data-theme={current}>

@@ -225,7 +225,10 @@
 /* Execution methods */
 .diagram-methods {
 	display: grid;
-	grid-template-columns: 1fr 44px 1fr;
+	grid-template-columns: 1fr 40px 1fr;
+	> .diagram-node {
+		padding-inline: 4px;
+	}
 	> .diagram-arrow:not(.diagram-no) {
 		@apply diagram-line-x;
 	}
@@ -246,17 +249,17 @@
 
 /* Hook status */
 .diagram-status {
-	--gap: 62px;
+	--gap: 58px;
 	display: grid;
 	.diagram-arrow > span {
 		font-size: 10px;
 	}
-	grid-template-columns: 1fr var(--gap) 1fr var(--gap) 1fr;
+	grid-template-columns: 1fr var(--gap) auto var(--gap) 1fr;
 	> .diagram-arrow:not(.diagram-down) {
 		@apply diagram-line-x;
 	}
 	> .diagram-node {
-		padding-inline: 0;
+		padding-inline: 6px;
 	}
 	> .diagram-down {
 		grid-row: 2;
@@ -428,10 +431,14 @@
 
 	.diagram-methods {
 		grid-template-columns: 1fr 72px 1fr;
+		> .diagram-node {
+			padding-inline: 12px;
+		}
 	}
 
 	.diagram-status {
 		--gap: 88px;
+		grid-template-columns: 1fr var(--gap) 1fr var(--gap) 1fr;
 		.diagram-arrow > span {
 			font-size: 11px;
 		}
@@ -472,5 +479,16 @@
 		grid-template-columns: 60px;
 		grid-template-rows: 1fr 1fr;
 		padding: 56px 0 10px;
+	}
+}
+
+/* The browser replaces the colours here, and removes the backgrounds that the lines are made of. */
+@media (forced-colors: active) {
+	.diagram-arrow::before,
+	.diagram-branches::before,
+	.diagram-branches::after,
+	.diagram-branches > .diagram-node::before {
+		background: CanvasText;
+		forced-color-adjust: none;
 	}
 }

@@ -46,7 +46,7 @@ export const signUp = actionClient
 </Callout>
 
 <Callout>
-Invalid [bind args](/docs/advanced/bind-arguments) do not appear in `result.validationErrors`. They are passed to `handleServerError` and become `result.serverError`, the same as metadata and output that do not match their schemas.
+Invalid [bind args](/docs/advanced/bind-arguments) do not appear in `result.validationErrors`. They are passed to `handleServerError` and become `result.serverError`, the same as metadata and output that do not match their schemas. If the main input is invalid too, the result has only its `validationErrors`: see [error precedence](#error-precedence).
 </Callout>
 
 See [Input Validation](/docs/concepts/input-validation) for error shapes and [Custom Validation Errors](/docs/advanced/custom-validation-errors) for advanced formatting.

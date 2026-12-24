@@ -209,6 +209,8 @@ const result = await boundAction({ name: "test" });
 // result.serverError is what `handleServerError` returned
 ```
 
+If the main input is invalid too, the result has only its `validationErrors`, because they win over `serverError`. See [Error precedence](/docs/concepts/error-handling#error-precedence).
+
 See [Bind Arguments](/docs/advanced/bind-arguments) for more details.
 
 </Accordion>

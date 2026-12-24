@@ -78,7 +78,11 @@ export default function Page() {
 </Tab>
 <Tab value="Form action">
 
-`useActionState` calls the action with the previous result and the `FormData` of the form, so this method needs a version of the action made with `.stateAction()` and a schema that accepts `FormData`:
+`useActionState` calls the action with the previous result and the `FormData` of the form, so this method needs a version of the action made with `.stateAction()` and a schema that accepts `FormData`, here from `zod-form-data`:
+
+```package-install
+zod-form-data
+```
 
 ```ts title="src/app/actions.ts"
 "use server";

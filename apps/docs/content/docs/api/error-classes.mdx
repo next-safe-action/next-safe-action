@@ -71,7 +71,7 @@ const actionClient = createSafeActionClient({
 
 ## `ActionBindArgsValidationError`
 
-Thrown internally when bind argument validation fails. The action builder catches this error and passes it to `handleServerError`, and what that returns becomes `serverError` in the result.
+Thrown internally when bind argument validation fails. The action builder catches this error and passes it to `handleServerError`, and what that returns becomes `serverError` in the result. If the main input is invalid too, the result has only its `validationErrors` ([error precedence](/docs/concepts/error-handling#error-precedence)).
 
 ```ts
 class ActionBindArgsValidationError extends Error {
