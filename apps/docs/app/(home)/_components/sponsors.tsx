@@ -5,22 +5,30 @@ import { BecomeSponsor } from "./become-sponsor";
 
 const MAX_TAGLINE = 40;
 
-/** Highest tier first. A tier without sponsors is not shown. */
-const TIERS: { names: [one: string, many: string]; groups: (keyof SponsorsByTier)[]; size: number }[] = [
-	{ names: ["Premier sponsor", "Premier sponsors"], groups: ["premier"], size: 112 },
-	{ names: ["Special sponsor", "Special sponsors"], groups: ["special"], size: 104 },
-	{ names: ["Partner", "Partners"], groups: ["partner"], size: 96 },
-	{ names: ["Sponsor", "Sponsors"], groups: ["sponsor"], size: 92 },
-	{ names: ["Backer", "Backers"], groups: ["backer"], size: 88 },
-	{ names: ["Supporter", "Supporters"], groups: ["supporter"], size: 96 },
+/**
+ * Highest tier first. A tier without sponsors is not shown. `size` is the avatar of a sponsor, and `logoHeight` the logo
+ * of a company that has one.
+ */
+const TIERS: {
+	names: [one: string, many: string];
+	groups: (keyof SponsorsByTier)[];
+	size: number;
+	logoHeight?: number;
+}[] = [
+	{ names: ["Premier sponsor", "Premier sponsors"], groups: ["premier"], size: 112, logoHeight: 76 },
+	{ names: ["Special sponsor", "Special sponsors"], groups: ["special"], size: 104, logoHeight: 68 },
+	{ names: ["Partner", "Partners"], groups: ["partner"], size: 96, logoHeight: 60 },
+	{ names: ["Sponsor", "Sponsors"], groups: ["sponsor"], size: 92, logoHeight: 52 },
+	{ names: ["Backer", "Backers"], groups: ["backer"], size: 72 },
+	{ names: ["Supporter", "Supporters"], groups: ["supporter"], size: 64 },
 	{ names: ["Past sponsor", "Past sponsors"], groups: ["notable", "past"], size: 56 },
 ];
 
-function SponsorLink({ sponsor, size }: { sponsor: Sponsor; size: number }) {
+function SponsorLink({ sponsor, size, logoHeight = 40 }: { sponsor: Sponsor; size: number; logoHeight?: number }) {
 	const { name, url, image, logo, logoDark, tagline, showName } = sponsor;
 	if (logo) {
 		return (
-			<a className="sponsor named logo" href={url}>
+			<a className="sponsor named logo" href={url} style={{ "--logo-h": `${logoHeight}px` } as CSSProperties}>
 				<img className={logoDark ? "dark:hidden" : undefined} src={logo} alt={name} loading="lazy" />
 				{logoDark && <img className="hidden dark:block" src={logoDark} alt={name} loading="lazy" />}
 				{tagline && <small>{tagline.slice(0, MAX_TAGLINE)}</small>}
@@ -71,7 +79,7 @@ export function Sponsors({
 					</p>
 				</div>
 				{sponsors &&
-					TIERS.map(({ names, groups, size }) => {
+					TIERS.map(({ names, groups, size, logoHeight }) => {
 						const rows = groups.map((group) => sponsors[group] ?? []).filter((row) => row.length > 0);
 						const count = rows.flat().length;
 						if (count === 0) return null;
@@ -83,7 +91,7 @@ export function Sponsors({
 								{rows.map((row) => (
 									<div key={row[0]!.login} className="sponsor-row" data-line="stop">
 										{row.map((sponsor) => (
-											<SponsorLink key={sponsor.login} sponsor={sponsor} size={size} />
+											<SponsorLink key={sponsor.login} sponsor={sponsor} size={size} logoHeight={logoHeight} />
 										))}
 									</div>
 								))}

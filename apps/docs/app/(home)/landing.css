@@ -1716,11 +1716,14 @@ html:has(.landing) {
 	}
 	.sponsor.logo {
 		flex-direction: column;
+		max-width: 100%;
 		border-radius: var(--r);
 	}
 	.sponsor.logo img {
 		width: auto;
-		height: 40px;
+		max-width: 100%;
+		height: var(--logo-h);
+		object-fit: contain;
 		border-radius: 0;
 	}
 	.sponsor.logo small {
