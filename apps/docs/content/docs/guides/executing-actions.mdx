@@ -26,7 +26,7 @@ export const greetUser = actionClient
 	});
 ```
 
-Here's how each method calls it:
+Here's how each method calls it (a form needs a slightly different version of the action):
 
 <Tabs items={["Direct call", "useAction", "Form action"]} persist>
 <Tab value="Direct call">
@@ -78,14 +78,30 @@ export default function Page() {
 </Tab>
 <Tab value="Form action">
 
+`useActionState` calls the action with the previous result and the `FormData` of the form, so this method needs a version of the action made with `.stateAction()` and a schema that accepts `FormData`:
+
+```ts title="src/app/actions.ts"
+"use server";
+
+import { z } from "zod";
+import { zfd } from "zod-form-data";
+import { actionClient } from "@/lib/safe-action";
+
+export const greetUserForm = actionClient
+	.inputSchema(zfd.formData({ name: zfd.text(z.string()) }))
+	.stateAction(async ({ parsedInput }) => {
+		return { greeting: `Hello, ${parsedInput.name}!` };
+	});
+```
+
 ```tsx title="src/app/page.tsx"
 "use client";
 
 import { useActionState } from "react";
-import { greetUser } from "./actions";
+import { greetUserForm } from "./actions";
 
 export default function Page() {
-	const [result, dispatch] = useActionState(greetUser, {});
+	const [result, dispatch] = useActionState(greetUserForm, {});
 
 	return (
 		<form action={dispatch}>
