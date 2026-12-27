@@ -8,16 +8,16 @@ import { isPinned, prefersReducedMotion } from "../_lib/media";
 import { firstLetter, printValue } from "../_lib/print";
 import { WIRE_GAP } from "../_lib/request-line";
 import { runAction, statusOf, type Call, type CallConfig, type Profile, type SchemaLibrary } from "../_lib/run-action";
-import { Code, CodeLine, highlight } from "./code";
+import { Code, CodeLine, highlight, Prose } from "./code";
 import { RadioGroup, Switch } from "./controls";
 import { useLanding } from "./landing-provider";
 
 const NAV_HEIGHT = 56;
 const STEPS = [
 	{ name: "Plain function", next: "Add the schema" },
-	{ name: "Schema", next: "Ask who is calling" },
-	{ name: "Session", next: "Look at the answer" },
-	{ name: "Answer", next: "Call it from a form" },
+	{ name: "Schema", next: "Add the middleware" },
+	{ name: "Middleware", next: "Check the result type" },
+	{ name: "Result", next: "Call it from a form" },
 	{ name: "Hook", next: "Start over" },
 ];
 const LAST_STEP = STEPS.length - 1;
@@ -192,32 +192,32 @@ const NOTES: { type: (choices: Choices) => string; title: string; text: string; 
 		{
 			type: () => "input: Profile",
 			title: "This type is gone once the code runs",
-			text: "A Server Action is an endpoint anyone can post to, and TypeScript is erased before it runs, so this function saves whatever arrives.",
+			text: "Anyone can send a request to a Server Action, and TypeScript types don't exist at runtime. Nothing checks `input` here, so invalid data goes straight to the database.",
 			link: ["/docs/introduction", "Read the introduction"],
 		},
 		{
 			type: () => "parsedInput: { name: string; email: string }",
-			title: "The schema answers first",
-			text: "Your code is called only after the input passes, and parsedInput takes the type of the schema, from any library that follows Standard Schema.",
+			title: "Schema validation comes before your code",
+			text: "Your server code runs only if the input passes the schema. `parsedInput` gets its type from that schema, and you can use any library that supports Standard Schema.",
 			link: ["/docs/concepts/input-validation", "Read about validation"],
 		},
 		{
 			type: () => "ctx: { userId: string }",
-			title: "Middleware says who is asking",
-			text: "Whatever you pass to next() arrives on ctx with the right type, and without a session the chain ends there. Every action you build on authClient gets the same check.",
+			title: "Middleware has auth session information",
+			text: "The middleware reads the session and passes `userId` to `next()`, so your action finds it in `ctx`, fully typed. Without a session it throws, and your action never runs. Every action built on `authClient` gets the same check.",
 			link: ["/docs/guides/middleware", "Read about middleware"],
 		},
 		{
 			type: ({ returns }) =>
 				returns === "name" ? "data?: { saved: string }" : "data?: { id: string; name: string; email: string }",
-			title: "The answer has a type too",
-			text: "TypeScript reads it from what you return, so change the return and the component knows about it before you save the file.",
+			title: "The result type is inferred",
+			text: "The type of `data` comes from what your action returns. Change the return value, and TypeScript updates the type in every component that uses the action.",
 			link: ["/docs/concepts/action-result", "Read about the result"],
 		},
 		{
 			type: () => "status: HookActionStatus",
-			title: "The hook follows the call",
-			text: "useAction gives the component a function to call, the typed result and a status, so your button knows when to wait.",
+			title: "Pass the action to the client hook",
+			text: "`useAction` gives you an `execute` function, the typed `result` and the current `status`. You can use `status` to disable the button or show a spinner while the action runs.",
 			link: ["/docs/guides/hooks", "Read about the hooks"],
 		},
 	];
@@ -246,25 +246,24 @@ function useOutput(step: number, choices: Choices, validProfile: Profile) {
 		const run = async (): Promise<Output | null> => {
 			if (step === 0) {
 				const value = await saveAnything({ name: valueOf(plainInput), email });
-				const text =
-					plainInput === "valid"
-						? "Saved, and nobody looked at it"
-						: "Saved without a complaint, so somebody is now called 42";
+				const text = plainInput === "valid" ? "Saved without any check" : "Saved, even though the name is a number";
 				return { step, value, text };
 			}
 			if (step === 1) {
 				const call = await runAction({ name: valueOf(schemaInput), email, library }, { pace: 0 });
 				const text =
 					call.kind !== "data"
-						? "Nothing was saved, and the caller knows why"
+						? "Nothing was saved, and the caller gets the validation errors"
 						: schemaInput === "number"
-							? "Yup turns 42 into text by default, so it got in"
+							? "Yup converts 42 to a string by default, so it passed"
 							: "The input passed, so your code ran";
 				return { step, value: call.result, text };
 			}
 			if (step === 2) {
 				const call = await runAction({ name, email, library, isSignedIn }, { pace: 0 });
-				const text = isSignedIn ? "Your code knows it was u_1" : "The reason stays on the server";
+				const text = isSignedIn
+					? "Your code reads `u_1` from `ctx.userId`"
+					: "The original error message stays on the server";
 				return { step, value: call.result, text };
 			}
 			if (step === 3) {
@@ -362,7 +361,7 @@ function Note({
 			{!isExcerpt && type}
 			<h3 data-line={isExcerpt ? "checkpoint" : undefined}>{note.title}</h3>
 			<p className="body-text">
-				{note.text}{" "}
+				<Prose>{note.text}</Prose>{" "}
 				<Link className="doc-link" href={href}>
 					{linkText}
 				</Link>
@@ -395,7 +394,11 @@ function Note({
 							<pre>
 								<Code>{printValue(output.value)}</Code>
 							</pre>
-							{output.text && <p>{output.text}</p>}
+							{output.text && (
+								<p>
+									<Prose>{output.text}</Prose>
+								</p>
+							)}
 						</>
 					)
 				)}

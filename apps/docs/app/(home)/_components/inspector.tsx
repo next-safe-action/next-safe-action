@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { breakProfile, printValue, quoteName } from "../_lib/print";
+import { breakProfile, printValue } from "../_lib/print";
 import {
 	DEFAULT_CONFIG,
 	isRunning,
@@ -17,7 +17,7 @@ import {
 	type Outcome,
 	type Profile,
 } from "../_lib/run-action";
-import { Code } from "./code";
+import { Code, Prose } from "./code";
 import { NO_AUTOFILL, RadioGroup } from "./controls";
 import { Glyph } from "./glyph";
 import { useLanding } from "./landing-provider";
@@ -32,13 +32,13 @@ const WAYS: { outcome: Outcome; label: string; kind: CallKind; config: Partial<C
 ];
 
 const EXPLANATIONS: Record<Outcome, (call: Call) => string> = {
-	passed: () => "The schema let both fields through, so your code ran and its return value came back as data",
+	passed: () => "Both fields passed the schema, so your code ran and its return value came back as `data`",
 	rejected: () =>
-		"Stopped at the schema, so your code never saw this input, and every message is filed under the field it belongs to",
+		"The input failed validation, so your code never ran, and `validationErrors` has the messages for each field",
 	signedOut: () => "The middleware threw “Not signed in”, which stays in your server log, and nothing after it ran",
-	refused: () => "Your code called returnServerError(), so this message reaches the browser as you wrote it",
+	refused: () => "Your code called `returnServerError()`, so this message reaches the browser as you wrote it",
 	crashed: (call) => `Your server logged “${call.serverLog}”, and the browser only got a generic message`,
-	redirected: () => "redirect() works by throwing, so the library lets it through and Next.js opens the other page",
+	redirected: () => "`redirect()` works by throwing, so the library lets it through and Next.js opens the other page",
 };
 
 const formatMs = (ms: number) => (ms >= 10 ? `${Math.round(ms)} ms` : `${ms.toFixed(1)} ms`);
@@ -125,12 +125,10 @@ export function Inspector() {
 	return (
 		<section className="slab inverted" id="inspector" data-line="inspector">
 			<div className="wrap">
-				<h2>
-					Watch <span className="call-name">{quoteName(profile.name)}</span> go through, then try to stop it
-				</h2>
+				<h2>See what happens on every call</h2>
 				<p className="body-text">
-					This is the last call that left this page, with the time every step took. Change a field and run it again, or
-					pick another way for it to end.
+					This is the last action call from this page, with the time each step took. Change the name or the email and
+					run it again, or choose a different outcome to see what the action returns.
 				</p>
 				<div className="inspector-grid">
 					<div>
@@ -190,7 +188,7 @@ export function Inspector() {
 						<div>
 							<div className="panel-head">
 								<span>Result</span>
-								<span>{selectedCall && statusOf(selectedCall)}</span>
+								<span>{selectedCall && <code>{statusOf(selectedCall)}</code>}</span>
 							</div>
 							<ul className="branches" data-line="branches">
 								{RESULT_KEYS.map((key) =>
@@ -216,7 +214,7 @@ export function Inspector() {
 								)}
 							</ul>
 							<p className="explanation" aria-live="polite">
-								{selectedCall && outcome && EXPLANATIONS[outcome](selectedCall)}
+								{selectedCall && outcome && <Prose>{EXPLANATIONS[outcome](selectedCall)}</Prose>}
 							</p>
 						</div>
 						<div className="ways-panel">

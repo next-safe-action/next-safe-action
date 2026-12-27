@@ -86,8 +86,9 @@ export function Hero({ openingCall }: { openingCall: Call }) {
 				<h1>Type safe, validated Server Actions for Next.js</h1>
 				<div className="lead">
 					<p className="body-text">
-						next-safe-action adds input validation, middleware and typed results to the actions you write, so your
-						server code only sees input that passed the schema, and your components know what can come back.
+						next-safe-action adds validation, middleware and typed results to the actions you write, so your server code
+						only works with input and output that passed your validation schemas, and your components know the result in
+						a type-safe way.
 					</p>
 					<InstallCommand />
 				</div>
@@ -123,8 +124,7 @@ export function Hero({ openingCall }: { openingCall: Call }) {
 							</button>
 						</div>
 						<p className="under">
-							Sending runs the real library right here in your browser, then try it again with a single letter or half
-							an email
+							This runs the real library in your browser. Try it again with a one-letter name or an incomplete email.
 						</p>
 					</div>
 					<div className="sheet" data-line="code">

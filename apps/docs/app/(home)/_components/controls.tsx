@@ -9,7 +9,10 @@ const ARROW_STEPS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, Arrow
 
 /**
  * Keeps browsers and password managers away from the demo fields. Most password managers ignore `autocomplete="off"`, so
- * 1Password, LastPass, Bitwarden and Dashlane each need their own attribute. An id such as "email" would also attract them.
+ * 1Password, LastPass, Dashlane and Proton Pass each need their own attribute. An id such as "email" would also attract them.
+ *
+ * Bitwarden can still show its icon: `data-bwignore` only works when the user has turned that on, and otherwise the word
+ * "email" near a field is enough. Only another input type would stop it, at the expense of screen reader users.
  */
 export const NO_AUTOFILL = {
 	"autoComplete": "off",
@@ -17,6 +20,7 @@ export const NO_AUTOFILL = {
 	"data-lpignore": "true",
 	"data-bwignore": "true",
 	"data-form-type": "other",
+	"data-protonpass-ignore": "true",
 };
 
 type RadioOption<Value extends string> = {

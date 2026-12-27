@@ -72,10 +72,11 @@ export function Optimistic() {
 			<div className="wrap">
 				<div className="pair">
 					<div>
-						<h2>The screen can run ahead of the server</h2>
+						<h2>Built-in optimistic updates</h2>
 						<p className="body-text">
-							useOptimisticAction shows the new state as soon as someone clicks, while the call is still on the way. If
-							the server refuses, the screen returns to the last real value, and you write no code for that.
+							<code>useOptimisticAction</code> shows the new state as soon as someone clicks, while the call is still on
+							the way. If the server refuses, the screen returns to the last real value, and you don't have to worry
+							about it.
 						</p>
 						<Link className="doc-link" href="/docs/guides/optimistic-updates">
 							Read about optimistic updates
