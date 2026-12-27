@@ -62,7 +62,7 @@ export function Queue() {
 			setNews(`Added ${input.quantity}, so the cart holds ${data.items} now`);
 		},
 		onError: ({ error, input }) =>
-			setNews(`The server answered “${error.serverError}” to the ${input.quantity}, and the ones behind it carry on`),
+			setNews(`The server refused to add ${input.quantity} (“${error.serverError}”), and the next calls still run`),
 		onSettled: () => {
 			pending.current = pending.current.slice(1);
 			setQueue(pending.current);
@@ -98,10 +98,11 @@ export function Queue() {
 			<div className="wrap">
 				<div className="pair">
 					<div>
-						<h2>Quick clicks wait their turn</h2>
+						<h2>Overlapping calls run in order</h2>
 						<p className="body-text">
-							With useOptimisticStateAction, overlapping calls line up and each one starts from the result of the one
-							before, so you can click faster than the server answers and every click still counts.
+							With <code>useOptimisticStateAction</code>, calls run one at a time, in the order you made them. Each one
+							gets the result of the previous call in <code>prevResult</code>, so no update is lost when someone clicks
+							faster than the server can answer.
 						</p>
 						<Link className="doc-link" href="/docs/guides/coordinating-mutations">
 							Read about coordinating mutations

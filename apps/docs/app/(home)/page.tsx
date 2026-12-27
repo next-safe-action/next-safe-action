@@ -1,5 +1,5 @@
-import { llms } from "fumadocs-core/source";
 import { getLLMText } from "@/lib/get-llm-text";
+import { getLLMsIndex } from "@/lib/llms-index";
 import { fetchGitHubStars, fetchMonthlyDownloads, fetchSponsors } from "@/lib/remote-data";
 import { source } from "@/lib/source";
 import { Agents } from "./_components/agents";
@@ -27,7 +27,7 @@ async function getDocPreviews() {
 	const page = middleware && (await getLLMText(middleware));
 	const full = first && (await getLLMText(first));
 	const cut = (text = "") => text.slice(0, PREVIEW_LENGTH).replace(/\n{3,}/g, "\n\n");
-	return { page: cut(page), index: cut(llms(source).index()), full: cut(full) };
+	return { page: cut(page), index: cut(getLLMsIndex()), full: cut(full) };
 }
 
 export default async function HomePage() {
@@ -47,10 +47,10 @@ export default async function HomePage() {
 					<Hero openingCall={openingCall} />
 					<section className="before" data-line="before">
 						<div className="wrap" data-line="column">
-							<h2>The action you just called, written one line at a time</h2>
+							<h2>The action you just called, broken down</h2>
 							<p className="body-text">
-								It starts as a plain function that believes whatever it receives. Add the next line when you are ready,
-								and try to get past it.
+								We start from a plain Server Action with no checks, then add validation, middleware and a React hook,
+								one step at a time. Each step has a small demo that shows what comes back.
 							</p>
 						</div>
 					</section>

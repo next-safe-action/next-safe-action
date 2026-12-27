@@ -1,6 +1,6 @@
 # AGENTS.md
 
-next-safe-action is a TypeScript library for type-safe, validated Next.js Server Actions: a chainable client with middleware, Standard Schema validation, and React hooks. This is a pnpm + Turborepo monorepo. See `CONTRIBUTING.md` for setup and the contribution workflow.
+next-safe-action is a TypeScript library for type safe, validated Next.js Server Actions: a chainable client with middleware, Standard Schema validation, and React hooks. This is a pnpm + Turborepo monorepo. See `CONTRIBUTING.md` for setup and the contribution workflow.
 
 ## Layout
 
@@ -36,6 +36,7 @@ The hooks depend on subtle React transition and queue behavior. Read the comment
 ## Conventions
 
 - Never use em dashes, in code, comments or docs.
+- Write "type safe" without a hyphen, also before a noun. Quotes from other people stay as they are.
 - Keep the core package free of runtime dependencies.
 - Add regression tests for behavior and API changes: `src/__tests__/*.test.ts(x)`, and `src/__tests__/types/*.test-d.ts` for types.
 - Update `apps/docs/content/docs/` when a public API changes, and check the landing page demos, which run the real library.

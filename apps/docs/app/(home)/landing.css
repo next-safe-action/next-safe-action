@@ -309,6 +309,10 @@ html:has(.landing) {
 		letter-spacing: 0;
 		font-variant-ligatures: none;
 	}
+	/* Geist Mono looks larger than the text around it. */
+	:is(p, a, span) > code {
+		font-size: 0.92em;
+	}
 	pre {
 		font-size: 13px;
 		line-height: 22px;
@@ -887,25 +891,6 @@ html:has(.landing) {
 		z-index: -1;
 	}
 
-	/* The title has the same height for every name, so that a new call does not push the controls below it. */
-	.call-name {
-		display: inline-block;
-		max-width: 4.9em;
-		overflow-x: clip;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		vertical-align: bottom;
-	}
-	@media (max-width: 899px) {
-		.slab h2 {
-			min-height: 2lh;
-		}
-	}
-	@media (max-width: 389px) {
-		.slab h2 {
-			min-height: 3lh;
-		}
-	}
 	.tabs {
 		display: flex;
 		gap: 4px;
@@ -1056,7 +1041,6 @@ html:has(.landing) {
 		grid-template-columns: minmax(0, 1fr) 236px;
 		column-gap: 56px;
 		margin-top: 30px;
-		min-height: 322px;
 	}
 	.panel-head {
 		display: flex;
@@ -1064,6 +1048,20 @@ html:has(.landing) {
 		font-size: 15px;
 		color: var(--soft);
 		margin-bottom: 10px;
+	}
+	.answer-room {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.answer-room > * {
+		grid-area: 1 / 1;
+	}
+	.sizer {
+		visibility: hidden;
+	}
+	.branches {
+		display: flex;
+		flex-direction: column;
 	}
 	.branches li {
 		border-top: 1px solid var(--rule);
@@ -1078,6 +1076,7 @@ html:has(.landing) {
 	}
 	.branches li.full {
 		display: block;
+		flex: 1;
 		background: var(--fg);
 		color: var(--bg);
 		border-color: transparent;
@@ -1100,8 +1099,27 @@ html:has(.landing) {
 		margin-top: 16px;
 		font-size: 16px;
 		line-height: 1.45;
-		min-height: 70px;
 		text-wrap: pretty;
+	}
+	/* The old text sets the length of every bar, so a skeleton has the same lines as what it replaces. */
+	.skeleton,
+	.pending .full b,
+	.pending .full .line-text,
+	.pending p:not(.sizer) > span {
+		--bone: color-mix(in srgb, var(--fg) 14%, transparent);
+		color: transparent;
+		background: linear-gradient(var(--bone), var(--bone)) 0 50% / 100% 10px no-repeat;
+		-webkit-box-decoration-break: clone;
+		box-decoration-break: clone;
+	}
+	.pending .full b,
+	.pending .full .line-text {
+		--bone: color-mix(in srgb, var(--bg) 26%, transparent);
+	}
+	.skeleton {
+		display: inline-block;
+		width: 44px;
+		height: 10px;
 	}
 	.ways button {
 		display: flex;
@@ -1447,11 +1465,18 @@ html:has(.landing) {
 		font-weight: 500;
 		letter-spacing: -0.025em;
 	}
+	.agents .skills-title {
+		margin-top: 56px;
+	}
+	.agents .skills-title + .body-text {
+		margin-top: 10px;
+		max-width: 34em;
+	}
 	.doc-formats {
 		display: grid;
 		grid-template-columns: 252px minmax(0, 1fr);
 		column-gap: 32px;
-		margin-top: 40px;
+		margin-top: 32px;
 	}
 	.format-names {
 		margin-top: 14px;
@@ -2155,7 +2180,10 @@ html:has(.landing) {
 			grid-template-columns: 460px minmax(0, 1fr);
 			column-gap: 72px;
 			align-items: start;
-			margin-top: 40px;
+			margin-top: 32px;
+		}
+		.agents .skills-title {
+			margin-top: 80px;
 		}
 		.skills {
 			margin: 0;
@@ -2163,7 +2191,7 @@ html:has(.landing) {
 		.doc-formats {
 			grid-template-columns: 1fr 660px;
 			column-gap: 72px;
-			margin-top: 64px;
+			margin-top: 48px;
 		}
 		.preview pre {
 			font-size: 13px;
@@ -2415,9 +2443,6 @@ html:has(.landing) {
 			margin-top: 30px;
 			margin-right: 14px;
 		}
-		.explanation {
-			min-height: 92px;
-		}
 		.ahead,
 		.queue,
 		.integrations,
@@ -2550,7 +2575,8 @@ html:has(.landing) {
 		*::before,
 		*::after {
 			animation: none !important;
-			transition-duration: 0.01ms !important;
+			/* Not a very short duration, which would make scripts measure the old layout right after a change. */
+			transition: none !important;
 		}
 	}
 }

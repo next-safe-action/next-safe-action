@@ -3,11 +3,11 @@ title: Action result
 description: Understand the structure and types of action execution results.
 ---
 
-Every safe action returns a **result object**, a structured response that tells you exactly what happened. It always has the same shape, making error handling predictable and type-safe.
+Every safe action returns a **result object**, a structured response that tells you exactly what happened. It always has the same shape, making error handling predictable and type safe.
 
 ## Result structure
 
-The result is a **discriminated union**. At most one of `data`, `validationErrors`, or `serverError` is populated, and TypeScript enforces this at the type level — checking one field narrows the others to `undefined`:
+The result is a **discriminated union**. At most one of `data`, `validationErrors`, or `serverError` is populated, and TypeScript enforces this at the type level: checking one field narrows the others to `undefined`:
 
 ```ts
 type SafeActionResult<ServerError, Schema, ShapedErrors, Data> =
@@ -136,7 +136,7 @@ if (result.data) {
 }
 ```
 
-Destructuring works the same way — checking any one of the three variables narrows the other two:
+Destructuring works the same way: checking any one of the three variables narrows the other two:
 
 ```ts
 const { data, serverError, validationErrors } = await myAction(input);

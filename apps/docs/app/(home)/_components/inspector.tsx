@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { breakProfile, printValue, quoteName } from "../_lib/print";
+import { breakProfile, printValue } from "../_lib/print";
 import {
+	DATABASE_ERROR,
 	DEFAULT_CONFIG,
 	isRunning,
 	outcomeOf,
@@ -17,7 +18,7 @@ import {
 	type Outcome,
 	type Profile,
 } from "../_lib/run-action";
-import { Code } from "./code";
+import { Code, Prose } from "./code";
 import { NO_AUTOFILL, RadioGroup } from "./controls";
 import { Glyph } from "./glyph";
 import { useLanding } from "./landing-provider";
@@ -31,15 +32,23 @@ const WAYS: { outcome: Outcome; label: string; kind: CallKind; config: Partial<C
 	{ outcome: "redirected", label: "Redirect from the action", kind: "navigation", config: { server: "redirect" } },
 ];
 
-const EXPLANATIONS: Record<Outcome, (call: Call) => string> = {
-	passed: () => "The schema let both fields through, so your code ran and its return value came back as data",
-	rejected: () =>
-		"Stopped at the schema, so your code never saw this input, and every message is filed under the field it belongs to",
-	signedOut: () => "The middleware threw “Not signed in”, which stays in your server log, and nothing after it ran",
-	refused: () => "Your code called returnServerError(), so this message reaches the browser as you wrote it",
-	crashed: (call) => `Your server logged “${call.serverLog}”, and the browser only got a generic message`,
-	redirected: () => "redirect() works by throwing, so the library lets it through and Next.js opens the other page",
+const EXPLANATIONS: Record<Outcome, string> = {
+	passed: "Both fields passed the schema, so your code ran and its return value came back as `data`",
+	rejected:
+		"The input failed validation, so your code never ran, and `validationErrors` has the messages for each field",
+	signedOut: "The middleware threw “Not signed in”, which stays in your server log, and nothing after it ran",
+	refused: "Your code called `returnServerError()`, so this message reaches the browser as you wrote it",
+	crashed: `Your server logged “${DATABASE_ERROR}”, and the browser only got a generic message`,
+	redirected: "`redirect()` works by throwing, so the library lets it through and Next.js opens the other page",
 };
+
+/** The longest results that the inspector can show. Which one is taller depends on where the column wraps them. */
+const LONGEST_RESULTS: Call["result"][] = [
+	"Too small: expected string to have >=2 characters",
+	"Too big: expected string to have <=20 characters",
+].map((message) => ({
+	validationErrors: { name: { _errors: [message] }, email: { _errors: ["Invalid email address"] } },
+}));
 
 const formatMs = (ms: number) => (ms >= 10 ? `${Math.round(ms)} ms` : `${ms.toFixed(1)} ms`);
 
@@ -77,7 +86,9 @@ function Timeline({ call }: { call: Call }) {
 								/>
 							)}
 						</span>
-						<span className="timeline-ms">{step ? formatMs(duration) : running ? "" : "did not run"}</span>
+						<span className="timeline-ms">
+							{step ? formatMs(duration) : running ? <i className="skeleton" /> : "did not run"}
+						</span>
 					</div>
 				);
 			})}
@@ -96,12 +107,46 @@ function Timeline({ call }: { call: Call }) {
 	);
 }
 
+/** The parts of a result, where the one that was filled takes the height that the others leave. */
+function Branches({ result, hasRedirected = false }: { result: Call["result"]; hasRedirected?: boolean }) {
+	return (
+		<>
+			{RESULT_KEYS.map((key) =>
+				result[key] !== undefined ? (
+					<li key={key} className="full" data-line="filled-branch">
+						<b>{key}</b>
+						<pre>
+							<Code>{printValue(result[key])}</Code>
+						</pre>
+					</li>
+				) : (
+					<li key={key}>
+						<span>{key}</span>
+						<span>undefined</span>
+					</li>
+				)
+			)}
+			{hasRedirected && (
+				<li className="full" data-line="filled-branch">
+					<b>redirect</b>
+					<pre>
+						<Code>/profile</Code>
+					</pre>
+				</li>
+			)}
+		</>
+	);
+}
+
 export function Inspector() {
 	const { profile, setProfile, validProfile, calls, selectedCall, saveCall, selectCall, line } = useLanding();
 	const [goal, setGoal] = useState<Outcome | null>(null);
 	const isSendingRef = useRef(false);
 	const running = selectedCall !== null && isRunning(selectedCall);
-	const outcome = selectedCall && !running ? outcomeOf(selectedCall) : null;
+	// While a call runs, the answer before it stays in place as a skeleton, so that nothing on the page moves.
+	const [answeredCall, setAnsweredCall] = useState(selectedCall);
+	if (selectedCall && !running && selectedCall !== answeredCall) setAnsweredCall(selectedCall);
+	const outcome = answeredCall && outcomeOf(answeredCall);
 	const seen = new Set(calls.filter((call) => !isRunning(call)).map(outcomeOf));
 
 	useLayoutEffect(() => {
@@ -125,12 +170,10 @@ export function Inspector() {
 	return (
 		<section className="slab inverted" id="inspector" data-line="inspector">
 			<div className="wrap">
-				<h2>
-					Watch <span className="call-name">{quoteName(profile.name)}</span> go through, then try to stop it
-				</h2>
+				<h2>See what happens on every call</h2>
 				<p className="body-text">
-					This is the last call that left this page, with the time every step took. Change a field and run it again, or
-					pick another way for it to end.
+					This is the last action call from this page, with the time each step took. Change the name or the email and
+					run it again, or choose a different outcome to see what the action returns.
 				</p>
 				<div className="inspector-grid">
 					<div>
@@ -190,34 +233,34 @@ export function Inspector() {
 						<div>
 							<div className="panel-head">
 								<span>Result</span>
-								<span>{selectedCall && statusOf(selectedCall)}</span>
+								<span>{selectedCall && <code>{statusOf(selectedCall)}</code>}</span>
 							</div>
-							<ul className="branches" data-line="branches">
-								{RESULT_KEYS.map((key) =>
-									selectedCall && !running && selectedCall.result[key] !== undefined ? (
-										<li key={key} className="full" data-line="filled-branch">
-											<b>{key}</b>
-											<pre>
-												<Code>{printValue(selectedCall.result[key])}</Code>
-											</pre>
-										</li>
-									) : (
-										<li key={key}>
-											<span>{key}</span>
-											<span>undefined</span>
-										</li>
-									)
-								)}
-								{outcome === "redirected" && (
-									<li className="full" data-line="filled-branch">
-										<b>redirect</b>
-										<pre>/profile</pre>
-									</li>
-								)}
-							</ul>
-							<p className="explanation" aria-live="polite">
-								{selectedCall && outcome && EXPLANATIONS[outcome](selectedCall)}
-							</p>
+							{/* The hidden copies share a cell with what is visible, and give it the height of the tallest one. */}
+							<div className={running ? "answer-room pending" : "answer-room"} aria-busy={running}>
+								<ul className="branches" data-line="branches">
+									{answeredCall && <Branches result={answeredCall.result} hasRedirected={outcome === "redirected"} />}
+								</ul>
+								{LONGEST_RESULTS.map((result, i) => (
+									<ul key={i} className="branches sizer" aria-hidden="true">
+										<Branches result={result} />
+									</ul>
+								))}
+							</div>
+							<div className={running ? "answer-room explanation pending" : "answer-room explanation"}>
+								<p aria-live="polite" aria-busy={running}>
+									{/* The key makes screen readers read the same text again after another call. */}
+									{answeredCall && outcome && (
+										<span key={answeredCall.id}>
+											<Prose>{EXPLANATIONS[outcome]}</Prose>
+										</span>
+									)}
+								</p>
+								{Object.entries(EXPLANATIONS).map(([key, text]) => (
+									<p key={key} className="sizer" aria-hidden="true">
+										<Prose>{text}</Prose>
+									</p>
+								))}
+							</div>
 						</div>
 						<div className="ways-panel">
 							<div className="panel-head">
@@ -228,7 +271,7 @@ export function Inspector() {
 									<li key={way.outcome}>
 										<button
 											type="button"
-											aria-pressed={way.outcome === outcome}
+											aria-pressed={way.outcome === (goal ?? outcome)}
 											onClick={() => {
 												const next = way.outcome === "rejected" ? breakProfile(validProfile) : validProfile;
 												void send({ ...way.config, ...next }, way.outcome);

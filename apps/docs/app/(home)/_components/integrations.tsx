@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useState } from "react";
-import { Code } from "./code";
+import { Code, Prose } from "./code";
 import { Switch } from "./controls";
 import { InstallCommand } from "./install-command";
 
@@ -12,28 +12,28 @@ const ADAPTERS: { id: Adapter; name: string; text: string; href: string; package
 	{
 		id: "reactHookForm",
 		name: "React Hook Form",
-		text: "One hook holds the form and the action, and server errors land on their fields.",
+		text: "`useHookFormAction` connects the form to the action, and shows server validation errors on the right fields.",
 		href: "/docs/integrations/react-hook-form",
 		packages: ["react-hook-form", "@hookform/resolvers", "@next-safe-action/adapter-react-hook-form"],
 	},
 	{
 		id: "tanstackQuery",
 		name: "TanStack Query",
-		text: "mutationOptions() turns an action into a mutation, with your retries around it.",
+		text: "`mutationOptions()` turns an action into a mutation for `useMutation`, and accepts its options, such as `retry`.",
 		href: "/docs/integrations/tanstack-query",
 		packages: ["@tanstack/react-query", "@next-safe-action/adapter-tanstack-query"],
 	},
 	{
 		id: "betterAuth",
 		name: "Better Auth",
-		text: "One line reads the session, blocks signed out calls and types the user in ctx.",
+		text: "`betterAuth()` reads the session, blocks signed out calls and adds the typed user to `ctx`.",
 		href: "/docs/integrations/better-auth",
 		packages: ["better-auth", "@next-safe-action/adapter-better-auth"],
 	},
 	{
 		id: "neon",
 		name: "Neon",
-		text: "Same for Neon Auth, and Postgres can check every query against the signed in user.",
+		text: "`neonAuth()` does the same for Neon Auth, and `neonDataApi()` runs every query as the signed in user.",
 		href: "/docs/integrations/neon",
 		packages: ["@neon/auth", "@next-safe-action/adapter-neon"],
 	},
@@ -41,7 +41,7 @@ const ADAPTERS: { id: Adapter; name: string; text: string; href: string; package
 
 const GUIDES = [
 	["form actions", "/docs/guides/form-actions"],
-	["redirect() and notFound()", "/docs/advanced/framework-errors"],
+	["`redirect()` and `notFound()`", "/docs/advanced/framework-errors"],
 	["output validation", "/docs/advanced/output-validation"],
 	["bound arguments", "/docs/advanced/bind-arguments"],
 	["file uploads", "/docs/advanced/file-uploads"],
@@ -151,7 +151,7 @@ export function Integrations() {
 										{name}
 									</Switch>
 									<p className="body-text">
-										{text}{" "}
+										<Prose>{text}</Prose>{" "}
 										<Link className="doc-link" href={href}>
 											Setup guide
 										</Link>
@@ -166,7 +166,9 @@ export function Integrations() {
 					The docs also cover{" "}
 					{GUIDES.map(([text, href], i) => (
 						<Fragment key={href}>
-							<Link href={href}>{text}</Link>
+							<Link href={href}>
+								<Prose>{text}</Prose>
+							</Link>
 							{i < GUIDES.length - 1 ? ", " : " and "}
 						</Fragment>
 					))}

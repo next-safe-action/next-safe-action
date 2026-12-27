@@ -309,8 +309,8 @@ authClient
 	})
 	.action(serverCode, {
 		onError: async ({ ctx }) => {
-			ctx.user; // User — always available (from use())
-			ctx.validated; // boolean | undefined — may not exist
+			ctx.user; // User, always available (from use())
+			ctx.validated; // boolean | undefined, may not exist
 		},
 	});
 ```

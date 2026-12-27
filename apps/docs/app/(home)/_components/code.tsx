@@ -30,6 +30,11 @@ export function highlight(code: string): ReactNode[] {
 	);
 }
 
+/** Text where the parts between backticks are code, for copy that lives in data. */
+export function Prose({ children }: { children: string }) {
+	return children.split("`").map((part, i) => (i % 2 === 1 ? <code key={i}>{part}</code> : part));
+}
+
 /** One line with a hanging indent, so that it stays readable when a narrow column wraps it. */
 export function CodeLine({ indent = 0, children }: { indent?: number; children?: ReactNode }) {
 	return (

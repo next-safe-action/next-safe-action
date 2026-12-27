@@ -38,8 +38,6 @@ export type Call = {
 	steps: Step[];
 	kind: CallKind | null;
 	result: Partial<Record<ResultKey, unknown>>;
-	/** What `handleServerError` received, which never reaches the caller. */
-	serverLog: string | null;
 };
 
 export const STEP_NAMES: readonly StepName[] = ["auth", "inputSchema", "server"];
@@ -87,6 +85,9 @@ export const OPENING_PROFILE: Profile = { name: "Ada", email: "ada@example.com" 
 /** Calls made in the browser count from 1. */
 export const OPENING_CALL_ID = 0;
 
+/** What the server logs when the database is lost. It never reaches the caller. */
+export const DATABASE_ERROR = "connect ECONNREFUSED 10.0.0.4";
+
 const db = {
 	updateUser: async (id: string, input: Profile) => ({ id, ...input }),
 };
@@ -112,7 +113,6 @@ export async function runAction(
 		steps: [],
 		kind: null,
 		result: {},
-		serverLog: null,
 	};
 	const update = (changes: Partial<Call>) => {
 		call = { ...call, ...changes };
@@ -129,10 +129,7 @@ export async function runAction(
 		});
 
 	const updateProfile = createSafeActionClient({
-		handleServerError: (error) => {
-			call = { ...call, serverLog: error.message };
-			return DEFAULT_SERVER_ERROR_MESSAGE;
-		},
+		handleServerError: () => DEFAULT_SERVER_ERROR_MESSAGE,
 	})
 		.use(async ({ next }) => {
 			startStep("auth");
@@ -157,7 +154,7 @@ export async function runAction(
 			startStep("server");
 			await sleep(220 * pace);
 			endStep("server", config.server !== "return");
-			if (config.server === "crash") throw new Error("connect ECONNREFUSED 10.0.0.4");
+			if (config.server === "crash") throw new Error(DATABASE_ERROR);
 			if (config.server === "refuse") returnServerError("That name is taken");
 			if (config.server === "redirect") redirect("/profile");
 			if (config.returns === "name") return { saved: parsedInput.name };
@@ -204,6 +201,6 @@ export function statusOf(call: Call) {
 	return call.kind === "navigation" ? "hasNavigated" : "hasErrored";
 }
 
-/** Length of the time axis, in milliseconds. */
+/** Length of the time axis, in milliseconds. It starts out long enough for every call that the inspector sends. */
 export const timeScale = (call: Call) =>
-	Math.max(400, Math.ceil((call.duration ?? performance.now() - call.startedAt) / 100) * 100);
+	Math.max(500, Math.ceil((call.duration ?? performance.now() - call.startedAt) / 100) * 100);
