@@ -71,7 +71,7 @@ const pages = [
 	},
 	{
 		title: "TanStack Query",
-		description: "mutationOptions adapter for type-safe TanStack Query mutations",
+		description: "mutationOptions adapter for type safe TanStack Query mutations",
 		href: "/tanstack-query",
 		icon: ZapIcon,
 	},

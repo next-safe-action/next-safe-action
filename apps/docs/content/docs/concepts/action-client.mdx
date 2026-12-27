@@ -26,7 +26,7 @@ export const actionClient = createSafeActionClient({
 		console.error("Action error:", e.message);
 		return "Something went wrong";
 	},
-	// Define a metadata schema (makes metadata type-safe)
+	// Define a metadata schema (makes metadata type safe)
 	defineMetadataSchema() {
 		return z.object({
 			actionName: z.string(),

@@ -11,7 +11,7 @@ const schema = z.object({
 const posts = new Map([
 	["post-1", { id: "post-1", title: "Getting started with next-safe-action", authorId: "allowed" }],
 	["post-2", { id: "post-2", title: "Advanced middleware patterns", authorId: "someone-else" }],
-	["post-3", { id: "post-3", title: "Type-safe server actions", authorId: "allowed" }],
+	["post-3", { id: "post-3", title: "Type safe server actions", authorId: "allowed" }],
 ]);
 
 export const validatedMiddlewareAction = authAction
