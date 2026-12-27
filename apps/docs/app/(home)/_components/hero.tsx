@@ -87,8 +87,8 @@ export function Hero({ openingCall }: { openingCall: Call }) {
 				<div className="lead">
 					<p className="body-text">
 						next-safe-action adds validation, middleware and typed results to the actions you write, so your server code
-						only works with input and output that passed your validation schemas, and your components know the result in
-						a type safe way.
+						only runs with input that passed your validation schema, and your components know the result in a type safe
+						way. You can add a schema for the output too.
 					</p>
 					<InstallCommand />
 				</div>

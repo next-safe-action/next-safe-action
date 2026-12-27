@@ -19,7 +19,7 @@ const ADAPTERS: { id: Adapter; name: string; text: string; href: string; package
 	{
 		id: "tanstackQuery",
 		name: "TanStack Query",
-		text: "`mutationOptions()` turns an action into a mutation for `useMutation`, with retries included.",
+		text: "`mutationOptions()` turns an action into a mutation for `useMutation`, and accepts its options, such as `retry`.",
 		href: "/docs/integrations/tanstack-query",
 		packages: ["@tanstack/react-query", "@next-safe-action/adapter-tanstack-query"],
 	},

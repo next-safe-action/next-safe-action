@@ -1,3 +1,4 @@
+import type { Node } from "fumadocs-core/page-tree";
 import { source } from "@/lib/source";
 
 const SITE_URL = "https://next-safe-action.dev";
@@ -6,7 +7,7 @@ const OPTIONAL_SECTIONS = ["Migrations"];
 
 const INTRO = `# next-safe-action
 
-> Type safe, validated Server Actions for Next.js. A TypeScript library with a chainable client that adds input and output validation, middleware and typed results to Server Actions, plus React hooks to call them.
+> Type safe, validated Server Actions for Next.js. A TypeScript library with a chainable client that adds input validation, optional output validation, middleware and typed results to Server Actions, plus React hooks to call them.
 
 The links below open the Markdown version of each docs page. To get it from a normal docs URL, add \`.md\`. Read the quick start first, then only the pages that your task needs.
 
@@ -57,9 +58,10 @@ export function UserForm() {
 
 Things to know:
 
-- An action resolves to an object with at most one of \`data\`, \`validationErrors\` and \`serverError\`. Check these instead of wrapping the call in \`try\`/\`catch\`.
+- By default, an action resolves to an object with at most one of \`data\`, \`validationErrors\` and \`serverError\`. Check these instead of wrapping the call in \`try\`/\`catch\`. It throws instead when \`throwServerError\` or \`throwValidationErrors\` is on.
+- \`redirect()\`, \`notFound()\` and the other navigation functions of Next.js work by throwing. If you catch errors around them, throw these again.
 - Errors thrown on the server reach the client as a generic \`serverError\` message, unless \`handleServerError\` returns a different one. To send a message to the client on purpose, call \`returnServerError()\` in the action.
-- The order is: \`use()\` middleware, input validation, \`useValidated()\` middleware, server code, output validation. \`use()\` middleware runs before validation, so it gets the raw \`clientInput\` and no \`parsedInput\`.
+- The order is: \`use()\` middleware, input validation, \`useValidated()\` middleware, server code, output validation if the action has an \`outputSchema()\`. Without one, the returned value is typed but not checked. \`use()\` middleware runs before validation, so it gets the raw \`clientInput\` and no \`parsedInput\`.
 - Middleware must return the result of \`next()\`. Pass data to the action with \`next({ ctx: { ... } })\`.
 - Every method of the client returns a new client, so assign the result: \`const authClient = actionClient.use(...)\`.
 - Import from \`next-safe-action\` on the server, and from \`next-safe-action/hooks\` in Client Components.`;
@@ -78,7 +80,7 @@ export function getLLMsIndex() {
 	};
 	let current = optional;
 
-	for (const node of source.pageTree.children) {
+	const addNode = (node: Node) => {
 		if (node.type === "separator") {
 			const title = typeof node.name === "string" ? node.name : "";
 			if (OPTIONAL_SECTIONS.includes(title)) {
@@ -93,8 +95,13 @@ export function getLLMsIndex() {
 			const name = page?.data.title ?? (typeof node.name === "string" ? node.name : url);
 			const description = page?.data.description ? `: ${page.data.description}` : "";
 			current.links.push(`- [${name}](${url})${description}`);
+		} else {
+			// The pages of a folder go in the section that the folder is in.
+			if (node.index) addNode(node.index);
+			node.children.forEach(addNode);
 		}
-	}
+	};
+	source.pageTree.children.forEach(addNode);
 
 	const lists = [...sections, optional].map(({ title, links }) => `## ${title}\n\n${links.join("\n")}`);
 	return `${[INTRO, ...lists].join("\n\n")}\n`;
