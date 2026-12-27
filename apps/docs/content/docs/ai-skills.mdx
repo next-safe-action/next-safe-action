@@ -5,6 +5,18 @@ description: Install next-safe-action skills for AI coding agents like Claude Co
 
 next-safe-action provides a set of [skills](https://skills.sh), structured knowledge files optimized for AI coding agents. When installed, these skills give your AI agent deep context about next-safe-action's API, patterns, and anti-patterns, enabling it to write better code with the library.
 
+## Start with llms.txt
+
+The best starting point for any agent is [`llms.txt`](https://next-safe-action.dev/llms.txt). It has a short summary of the library and a link to the Markdown version of every docs page, so the agent can open only the pages it needs, and they are always up to date:
+
+```txt
+https://next-safe-action.dev/llms.txt
+```
+
+You can also add `.md` to the address of any docs page, or get the entire documentation in one file from [`llms-full.txt`](https://next-safe-action.dev/llms-full.txt).
+
+The skills below complement it: they live in your project, and agents load them on their own when a task needs them.
+
 ## Installation
 
 Skills are installed via the `skills` CLI. Run from your project root:
