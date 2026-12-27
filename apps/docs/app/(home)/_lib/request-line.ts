@@ -39,11 +39,15 @@ type InspectorAxis = {
 	y: number;
 	left: number;
 	right: number;
+	/** Where the line leaves the axis. While a call runs, the clock takes this corner along. */
+	cornerX: number;
+	/** The points of the segment when it leaves the axis at `cornerX`. */
+	route: (cornerX: number) => Point[];
 	/** Length of the inspector segment at the moment the call stopped. */
 	length: number;
+	labels: HTMLElement[];
 	remaining: SVGPathElement;
 	end: SVGPathElement;
-	live: SVGPathElement;
 };
 
 /** The line is drawn down to this part of the height of the window. */
@@ -73,6 +77,8 @@ type Stage = {
 /** The end of the line inside of the stage, which is negative above it. */
 export type StageHead = { y: number; first: number; last: number; isPinned: boolean };
 
+/** How far the corner stays ahead of the clock, so that the end of the line does not cut it. */
+const CORNER_LEAD = 16;
 const HEAD_RADIUS = 8;
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const CROSS = "M-6 -6L6 6M6 -6L-6 6";
@@ -96,6 +102,8 @@ export class RequestLine {
 	#svg: SVGSVGElement | null = null;
 	#listeners = new Set<() => void>();
 	#call: Call | null = null;
+	/** The visitor has run a call in the inspector. */
+	#hasRunCall = false;
 
 	#segments: Segment[] = [];
 	#total = 0;
@@ -169,6 +177,7 @@ export class RequestLine {
 		const wasRunning = this.#call !== null && isRunning(this.#call);
 		const isSameCall = this.#call?.id === call.id;
 		this.#call = call;
+		if (isRunning(call)) this.#hasRunCall = true;
 		if (isRunning(call) && isSameCall) return;
 
 		this.layout();
@@ -467,6 +476,7 @@ export class RequestLine {
 		const branches = this.#find("branches");
 		const ways = this.#find("ways");
 		const call = this.#call;
+		const previousCornerX = this.#axis?.cornerX;
 		this.#axis = null;
 		if (!ticks || !branches || !ways || !call) {
 			const points: Point[] = [
@@ -480,15 +490,17 @@ export class RequestLine {
 		const axis = measure(ticks);
 		const column = measure(branches);
 		const side = measure(ways);
-		const filled = this.#find("filled-branch");
+		const filled = branches.querySelector('[data-line="filled-branch"]');
 		const y = Math.round(axis.top + 14);
 		const endX = Math.round(axis.left + ((call.duration ?? 0) / timeScale(call)) * (axis.right - axis.left));
+		// A new call starts from the route of the one before it.
+		const cornerX = isRunning(call) ? (previousCornerX ?? endX + CORNER_LEAD) : endX;
 		const branchY = Math.round((filled ? measure(filled) : column).top + 22);
-		const start: Point[] = [
+		const start = (x: number): Point[] => [
 			[rail, inspector.top],
 			[rail, y],
-			[endX, y],
-			[endX, y + 40],
+			[x, y],
+			[x, y + 40],
 		];
 
 		let exit = rail;
@@ -511,28 +523,34 @@ export class RequestLine {
 				[rail, inspector.bottom],
 			];
 		}
-		const segment = this.#addSegment([...start, ...end], { id: "inspector", isInverted: true });
+		const route = (x: number) => [...start(x), ...end];
+		const segment = this.#addSegment(route(cornerX), { id: "inspector", isInverted: true });
 
-		const endMark = failedStep(call) ? (call.kind === "navigation" ? ARROW : CROSS) : "";
+		const endMark = !isRunning(call) && failedStep(call) ? (call.kind === "navigation" ? ARROW : CROSS) : "";
 		this.#axis = {
 			segment,
 			top: inspector.top,
 			y,
 			left: axis.left,
 			right: axis.right,
+			cornerX,
+			route,
 			length: closestLength(segment.samples, endX, y),
-			remaining: this.#append("path", {
-				d: `M${endX + 14} ${y}L${Math.max(endX + 15, axis.right)} ${y}`,
-				class: "dots inverted",
-			}),
+			labels: [...ticks.querySelectorAll<HTMLElement>("u")],
+			remaining: this.#append("path", { class: "dots inverted" }),
 			end: this.#append("path", { d: endMark, class: "done inverted", transform: `translate(${endX} ${y})` }),
-			live: this.#append("path", { class: "done inverted" }),
 		};
-		// The line goes down where the call stopped, and would cross the number there.
-		for (const label of ticks.querySelectorAll<HTMLElement>("u")) {
-			setHidden(label, Math.abs(measure(label).cx - endX) < 24);
-		}
+		this.#clearCorner(this.#axis);
 		return exit;
+	}
+
+	/** The line goes down at the corner, so the dots start after it and the number that it would cross is hidden. */
+	#clearCorner({ cornerX, y, left, right, labels, remaining }: InspectorAxis) {
+		remaining.setAttribute("d", `M${cornerX + 14} ${y}L${Math.max(cornerX + 15, right)} ${y}`);
+		labels.forEach((label, i) => {
+			const x = mix(left, right, i / (labels.length - 1));
+			setHidden(label, Math.abs(x - cornerX) < 24);
+		});
 	}
 
 	/** Every sponsor is a stop on the line, and so is the button, up to the big star. */
@@ -627,11 +645,12 @@ export class RequestLine {
 
 	/** Returns true while there is something left to move. */
 	#draw(delta: number) {
+		if (!this.#page || !this.#hero || !this.#head) return false;
 		if (this.#call && isRunning(this.#call) && this.#axis) {
-			this.#drawLiveAxis(this.#axis, this.#call);
+			this.#followClock(this.#axis, this.#call, delta);
+			this.#drawLine();
 			return true;
 		}
-		if (!this.#page || !this.#hero || !this.#head) return false;
 
 		const viewHeight = window.innerHeight;
 		const below = document.documentElement.scrollHeight - window.scrollY - viewHeight;
@@ -695,9 +714,11 @@ export class RequestLine {
 			const { samples, offset, length } = segment;
 			const bottom = samples.at(-1)!.y;
 			if (y >= bottom) continue;
-			// The axis is drawn in one go as soon as it comes into view.
+			// The axis is drawn in one go as soon as it comes into view. After a call from here the bottom of the window is
+			// enough, or else the line would go back to where it was before the call.
 			if (this.#axis?.segment === segment) {
-				return y >= this.#axis.y - 30 ? offset + length : offset + Math.max(0, y - this.#axis.top);
+				const early = this.#hasRunCall ? window.innerHeight * (1 - HEAD_POSITION) : 30;
+				return y >= this.#axis.y - early ? offset + length : offset + Math.max(0, y - this.#axis.top);
 			}
 			if (y < samples[0]!.y) return offset;
 			let low = 0;
@@ -731,7 +752,6 @@ export class RequestLine {
 		if (this.#axis) {
 			const hasStopped = length >= this.#axis.segment.offset + this.#axis.length - 4;
 			setHidden(this.#axis.end, !hasStopped);
-			setHidden(this.#axis.remaining, !hasStopped);
 		}
 
 		const { x, y } = current.drawn.getPointAtLength(length - current.offset);
@@ -751,20 +771,23 @@ export class RequestLine {
 		if (stage) this.#stageListener?.({ y: stageY, first: stage.first, last: stage.last, isPinned: stage.extra > 0 });
 	}
 
-	/** While a call runs, the end of the axis is wherever the clock is. */
-	#drawLiveAxis(axis: InspectorAxis, call: Call) {
+	/**
+	 * While a call runs, the line ends wherever the clock is. The rest of its route stays visible, and its corner moves from
+	 * where the last call stopped to the clock, so that it is already in place when this call stops.
+	 */
+	#followClock(axis: InspectorAxis, call: Call, delta: number) {
 		const elapsed = performance.now() - call.startedAt;
 		const x = Math.min(axis.right, axis.left + (elapsed / timeScale(call)) * (axis.right - axis.left));
-		axis.live.setAttribute(
-			"d",
-			roundedPath([
-				[this.railX, axis.top],
-				[this.railX, axis.y],
-				[x, axis.y],
-			])
-		);
-		for (const path of [axis.segment.drawn, axis.segment.rest, axis.end, axis.remaining]) setHidden(path, true);
-		this.#moveHead(x, axis.y, true, true);
+		const eased = prefersReducedMotion() ? x : mix(axis.cornerX, x, 1 - Math.exp(-delta / 45));
+		axis.cornerX = Math.max(x + CORNER_LEAD, eased);
+
+		const { segment } = axis;
+		const { d, samples } = tracePath(axis.route(axis.cornerX));
+		segment.rest.setAttribute("d", d);
+		segment.drawn.setAttribute("d", d);
+		segment.samples = samples;
+		this.#clearCorner(axis);
+		this.#length = this.#skipStage(segment.offset + closestLength(samples, x, axis.y));
 	}
 
 	#moveHead(x: number, y: number, isInverted: boolean, isVisible: boolean) {

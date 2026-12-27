@@ -1041,7 +1041,6 @@ html:has(.landing) {
 		grid-template-columns: minmax(0, 1fr) 236px;
 		column-gap: 56px;
 		margin-top: 30px;
-		min-height: 322px;
 	}
 	.panel-head {
 		display: flex;
@@ -1049,6 +1048,20 @@ html:has(.landing) {
 		font-size: 15px;
 		color: var(--soft);
 		margin-bottom: 10px;
+	}
+	.answer-room {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.answer-room > * {
+		grid-area: 1 / 1;
+	}
+	.sizer {
+		visibility: hidden;
+	}
+	.branches {
+		display: flex;
+		flex-direction: column;
 	}
 	.branches li {
 		border-top: 1px solid var(--rule);
@@ -1063,6 +1076,7 @@ html:has(.landing) {
 	}
 	.branches li.full {
 		display: block;
+		flex: 1;
 		background: var(--fg);
 		color: var(--bg);
 		border-color: transparent;
@@ -1085,8 +1099,27 @@ html:has(.landing) {
 		margin-top: 16px;
 		font-size: 16px;
 		line-height: 1.45;
-		min-height: 70px;
 		text-wrap: pretty;
+	}
+	/* The old text sets the length of every bar, so a skeleton has the same lines as what it replaces. */
+	.skeleton,
+	.pending .full b,
+	.pending .full .line-text,
+	.pending p:not(.sizer) > span {
+		--bone: color-mix(in srgb, var(--fg) 14%, transparent);
+		color: transparent;
+		background: linear-gradient(var(--bone), var(--bone)) 0 50% / 100% 10px no-repeat;
+		-webkit-box-decoration-break: clone;
+		box-decoration-break: clone;
+	}
+	.pending .full b,
+	.pending .full .line-text {
+		--bone: color-mix(in srgb, var(--bg) 26%, transparent);
+	}
+	.skeleton {
+		display: inline-block;
+		width: 44px;
+		height: 10px;
 	}
 	.ways button {
 		display: flex;
@@ -2410,9 +2443,6 @@ html:has(.landing) {
 			margin-top: 30px;
 			margin-right: 14px;
 		}
-		.explanation {
-			min-height: 92px;
-		}
 		.ahead,
 		.queue,
 		.integrations,
@@ -2545,7 +2575,8 @@ html:has(.landing) {
 		*::before,
 		*::after {
 			animation: none !important;
-			transition-duration: 0.01ms !important;
+			/* Not a very short duration, which would make scripts measure the old layout right after a change. */
+			transition: none !important;
 		}
 	}
 }
