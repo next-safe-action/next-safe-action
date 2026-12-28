@@ -65,7 +65,7 @@ export function Ending({ stars }: { stars: number | null }) {
 					<div className="shape">
 						<svg viewBox="0 0 280 272" strokeWidth="2" strokeLinejoin="round" aria-hidden="true" data-line="star-shape">
 							<path className="outline-rest" d={STAR} vectorEffect="non-scaling-stroke" />
-							<path className="outline-drawn" d={STAR} pathLength={1} data-line="big-star" />
+							<path className="outline-drawn" d={STAR} pathLength={1} />
 						</svg>
 						{stars !== null && (
 							<div className="star-count">
