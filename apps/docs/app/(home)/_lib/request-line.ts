@@ -4,8 +4,8 @@ import { failedStep, isRunning, timeScale, type Call } from "./run-action";
 
 /*
  * One line follows a request down the whole page: it leaves the two fields, joins at the Send button, becomes the time
- * axis of the inspector, splits in two for the optimistic update, passes through every sponsor and ends as the outline
- * of the star.
+ * axis of the inspector, splits in two for the optimistic update, passes through every sponsor and ends at the tip of
+ * the star, whose outline is drawn by `landing.css` when the visitor reaches for it.
  *
  * Components mark the elements the line has to meet with `data-line="name"`. This class measures them, draws the
  * line in an SVG behind the page, and reveals it as the page scrolls. It lives outside of React because it changes on
@@ -86,12 +86,6 @@ const ARROW = "M2 -5L-3 0L2 5";
 
 function setHidden(element: SVGElement | HTMLElement, isHidden: boolean) {
 	element.style.visibility = isHidden ? "hidden" : "";
-}
-
-/** Draws the first part of an outline that has `pathLength={1}`. */
-function drawOutline(path: SVGPathElement, progress: number) {
-	path.style.strokeDasharray = `${progress} 1.1`;
-	setHidden(path, progress < 0.004);
 }
 
 export class RequestLine {
@@ -668,7 +662,6 @@ export class RequestLine {
 		}
 
 		this.#drawLine();
-		this.#drawBigStar(viewHeight, below);
 		return this.#pulse !== null || Math.abs(target - this.#length) > 0.5;
 	}
 
@@ -797,12 +790,5 @@ export class RequestLine {
 		head.setAttribute("cy", String(y));
 		head.setAttribute("class", isInverted ? "mark inverted" : "mark");
 		head.style.opacity = isVisible ? "1" : "0";
-	}
-
-	#drawBigStar(viewHeight: number, below: number) {
-		// The big star starts once the line has arrived at its tip.
-		const bigStar = this.#page?.querySelector<SVGPathElement>('[data-line="big-star"]');
-		const hasArrived = this.#addStage(this.#length) >= this.#total - 60;
-		if (bigStar) drawOutline(bigStar, hasArrived ? clamp(1 - (below - viewHeight * 0.02) / (viewHeight * 0.2)) : 0);
 	}
 }

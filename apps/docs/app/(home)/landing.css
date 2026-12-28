@@ -1887,37 +1887,54 @@ html:has(.landing) {
 	.big-star .outline-drawn {
 		fill: transparent;
 		stroke: var(--fg);
-		transition: fill 0.3s;
+		stroke-linecap: round;
+		/* The path is 1 long. The offset is a bit more than that, or the round end would show as a dot on the tip. */
+		stroke-dasharray: 1 1.2;
+		stroke-dashoffset: 1.1;
+		transition:
+			fill 0.2s,
+			stroke-dashoffset 0.4s 0.1s ease-in-out;
 	}
 	.big-star .star-count {
 		position: absolute;
 		left: 0;
 		right: 0;
 		top: 46%;
+		display: grid;
 		font-size: 24px;
 		letter-spacing: -0.035em;
 		font-variant-numeric: tabular-nums;
 		line-height: 1;
-		transition: color 0.3s;
+	}
+	/* The numbers swap halfway through the fill, so that each one always contrasts with what is behind it. */
+	.big-star .star-count span {
+		grid-area: 1 / 1;
+		transition: visibility 0s 0.1s;
 	}
 	.big-star .star-count .count-next {
-		display: none;
+		visibility: hidden;
+		color: var(--bg);
 	}
+	/* The outline is drawn from the tip where the line arrives, then the star fills up. */
 	.big-star:hover .outline-drawn,
 	.big-star:focus-visible .outline-drawn {
 		fill: var(--fg);
+		stroke-dashoffset: 0;
+		transition:
+			fill 0.3s 0.6s,
+			stroke-dashoffset 0.7s ease-in-out;
 	}
-	.big-star:hover .star-count,
-	.big-star:focus-visible .star-count {
-		color: var(--bg);
+	.big-star:hover .star-count span,
+	.big-star:focus-visible .star-count span {
+		transition-delay: 0.75s;
 	}
 	.big-star:hover .star-count .count-now,
 	.big-star:focus-visible .star-count .count-now {
-		display: none;
+		visibility: hidden;
 	}
 	.big-star:hover .star-count .count-next,
 	.big-star:focus-visible .star-count .count-next {
-		display: inline;
+		visibility: visible;
 	}
 	.big-star u {
 		text-decoration-color: var(--edge);
