@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { tokenize } from "@/app/(home)/_components/code";
 import { roundedPath, type Point } from "@/app/(home)/_lib/geometry";
 import { OG_SIZE } from "./og-size";
+import { fetchSponsors } from "./remote-data";
 
 /** The dark colours of the landing page, see `landing.css`. */
 export const OG_COLORS = {
@@ -23,14 +24,74 @@ const FONTS = [
 	{ name: "Geist Mono", weight: 500, file: "GeistMono-Medium.ttf" },
 ] as const;
 
-/** Renders an image with the look of the landing page. An element with more than one child needs `display: flex`. */
-export async function renderOgImage(children: ReactNode) {
-	const fonts = await Promise.all(
-		FONTS.map(async ({ file, ...font }) => ({
-			...font,
-			data: await readFile(join(process.cwd(), "assets/fonts", file)),
-		}))
+/** The image types that the renderer draws. */
+const SYMBOL_TYPES = ["image/svg+xml", "image/png", "image/jpeg"];
+
+/**
+ * The premier and special sponsors, with their symbol as data. It is not the logo, which can already say "Sponsored by".
+ * A sponsor whose symbol cannot be read is left out, because the renderer would fail and the whole image with it.
+ */
+async function loadLargestSponsors() {
+	const { premier = [], special = [] } = (await fetchSponsors()) ?? {};
+	const sponsors = await Promise.all(
+		[...premier, ...special].map(async ({ login, name, image }) => {
+			try {
+				const res = await fetch(image);
+				const type = res.headers.get("content-type")?.split(";")[0] ?? "";
+				if (!res.ok || !SYMBOL_TYPES.includes(type)) throw new Error(`HTTP ${res.status}, ${type}`);
+				const data = Buffer.from(await res.arrayBuffer()).toString("base64");
+				return [{ login, name, src: `data:${type};base64,${data}` }];
+			} catch (e) {
+				console.error(`[og] no symbol for ${login}:`, e);
+				return [];
+			}
+		})
 	);
+	return sponsors.flat();
+}
+
+/** The premier and special sponsors, at the top right, on the line of the brand. More than three show without a name. */
+function OgSponsors({ sponsors }: { sponsors: { login: string; name: string; src: string }[] }) {
+	return (
+		<div
+			style={{
+				display: "flex",
+				alignItems: "center",
+				gap: 24,
+				position: "absolute",
+				right: 72,
+				top: 57,
+				height: 48,
+				fontSize: 22,
+				color: OG_COLORS.faint,
+			}}
+		>
+			{oneLine("Sponsored by")}
+			{sponsors.map(({ login, name, src }) => (
+				<div key={login} style={{ display: "flex", alignItems: "center", gap: 12 }}>
+					<img src={src} alt="" width={40} height={40} style={{ borderRadius: 9, objectFit: "contain" }} />
+					{sponsors.length <= 3 && (
+						<div style={{ fontSize: 26, fontWeight: 500, letterSpacing: "-0.03em", color: OG_COLORS.fg }}>
+							{oneLine(name)}
+						</div>
+					)}
+				</div>
+			))}
+		</div>
+	);
+}
+
+/** Renders an image with the look of the landing page and the largest sponsors. An element with more than one child needs `display: flex`. */
+export async function renderOgImage(children: ReactNode) {
+	const [sponsors, fonts] = await Promise.all([
+		loadLargestSponsors(),
+		Promise.all(
+			FONTS.map(async ({ file, ...font }) => ({
+				...font,
+				data: await readFile(join(process.cwd(), "assets/fonts", file)),
+			}))
+		),
+	]);
 	return new ImageResponse(
 		<div
 			style={{
@@ -44,6 +105,7 @@ export async function renderOgImage(children: ReactNode) {
 			}}
 		>
 			{children}
+			{sponsors.length > 0 && <OgSponsors sponsors={sponsors} />}
 		</div>,
 		{ ...OG_SIZE, fonts }
 	);

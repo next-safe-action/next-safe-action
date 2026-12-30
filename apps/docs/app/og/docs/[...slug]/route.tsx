@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { OG_COLORS, OgBrand, OgLine, oneLine, renderOgImage } from "@/lib/og";
 import { source, getPageImage } from "@/lib/source";
 
-export const revalidate = false;
+/** The image has the largest sponsors, so it is made again as often as `fetchSponsors` reads them. */
+export const revalidate = 3600;
 
 const RAIL_X = 72;
 const COLUMN_X = 122;

@@ -31,7 +31,7 @@ export const SIDEBAR_TIERS = {
 	special: {
 		name: "Special sponsor",
 		price: 500,
-		perk: "Your logo here on every docs page, and above the partners on the home page and in the README.",
+		perk: "Your logo here on every docs page, above the partners on the home page and in the README, and on the social images of the site.",
 	},
 	partner: {
 		name: "Partner",
