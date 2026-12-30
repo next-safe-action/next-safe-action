@@ -25,33 +25,33 @@ const FONTS = [
 ] as const;
 
 /** The image types that the renderer draws. */
-const LOGO_TYPES = ["image/svg+xml", "image/png", "image/jpeg"];
+const SYMBOL_TYPES = ["image/svg+xml", "image/png", "image/jpeg"];
 
 /**
- * The logos of the premier and special sponsors, for a dark background. A logo that cannot be read is left out, because
- * the renderer would fail and the whole image with it.
+ * The premier and special sponsors, with their symbol as data. It is not the logo, which can already say "Sponsored by".
+ * A sponsor whose symbol cannot be read is left out, because the renderer would fail and the whole image with it.
  */
-async function loadSponsorLogos() {
+async function loadLargestSponsors() {
 	const { premier = [], special = [] } = (await fetchSponsors()) ?? {};
-	const logos = await Promise.all(
-		[...premier, ...special].map(async ({ login, image, logo, logoDark }) => {
+	const sponsors = await Promise.all(
+		[...premier, ...special].map(async ({ login, name, image }) => {
 			try {
-				const res = await fetch(logoDark ?? logo ?? image);
+				const res = await fetch(image);
 				const type = res.headers.get("content-type")?.split(";")[0] ?? "";
-				if (!res.ok || !LOGO_TYPES.includes(type)) throw new Error(`HTTP ${res.status}, ${type}`);
+				if (!res.ok || !SYMBOL_TYPES.includes(type)) throw new Error(`HTTP ${res.status}, ${type}`);
 				const data = Buffer.from(await res.arrayBuffer()).toString("base64");
-				return [{ login, src: `data:${type};base64,${data}` }];
+				return [{ login, name, src: `data:${type};base64,${data}` }];
 			} catch (e) {
-				console.error(`[og] no logo for ${login}:`, e);
+				console.error(`[og] no symbol for ${login}:`, e);
 				return [];
 			}
 		})
 	);
-	return logos.flat();
+	return sponsors.flat();
 }
 
-/** The logos of the premier and special sponsors, at the top right, on the line of the brand. */
-function OgSponsors({ logos }: { logos: { login: string; src: string }[] }) {
+/** The premier and special sponsors, at the top right, on the line of the brand. More than three show without a name. */
+function OgSponsors({ sponsors }: { sponsors: { login: string; name: string; src: string }[] }) {
 	return (
 		<div
 			style={{
@@ -67,22 +67,24 @@ function OgSponsors({ logos }: { logos: { login: string; src: string }[] }) {
 			}}
 		>
 			{oneLine("Sponsored by")}
-			{logos.map(({ login, src }) => (
-				<img
-					key={login}
-					src={src}
-					alt=""
-					style={{ height: 48, maxWidth: Math.min(220, 480 / logos.length), objectFit: "contain" }}
-				/>
+			{sponsors.map(({ login, name, src }) => (
+				<div key={login} style={{ display: "flex", alignItems: "center", gap: 12 }}>
+					<img src={src} alt="" width={40} height={40} style={{ borderRadius: 9, objectFit: "contain" }} />
+					{sponsors.length <= 3 && (
+						<div style={{ fontSize: 26, fontWeight: 500, letterSpacing: "-0.03em", color: OG_COLORS.fg }}>
+							{oneLine(name)}
+						</div>
+					)}
+				</div>
 			))}
 		</div>
 	);
 }
 
-/** Renders an image with the look of the landing page and the logos of the largest sponsors. An element with more than one child needs `display: flex`. */
+/** Renders an image with the look of the landing page and the largest sponsors. An element with more than one child needs `display: flex`. */
 export async function renderOgImage(children: ReactNode) {
-	const [logos, fonts] = await Promise.all([
-		loadSponsorLogos(),
+	const [sponsors, fonts] = await Promise.all([
+		loadLargestSponsors(),
 		Promise.all(
 			FONTS.map(async ({ file, ...font }) => ({
 				...font,
@@ -103,7 +105,7 @@ export async function renderOgImage(children: ReactNode) {
 			}}
 		>
 			{children}
-			{logos.length > 0 && <OgSponsors logos={logos} />}
+			{sponsors.length > 0 && <OgSponsors sponsors={sponsors} />}
 		</div>,
 		{ ...OG_SIZE, fonts }
 	);
