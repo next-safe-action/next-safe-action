@@ -13,13 +13,11 @@ export type HookProps<
 	ShapedErrors,
 	Data,
 	FormContext = any,
+	FormOutput = InferOutputOrDefault<Schema, any>,
 > = {
 	errorMapProps?: ErrorMapperProps;
 	actionProps?: HookBaseOptions<ServerError, Schema, ShapedErrors, Data>;
-	formProps?: Omit<
-		UseFormProps<InferInputOrDefault<Schema, any>, FormContext, InferOutputOrDefault<Schema, any>>,
-		"resolver"
-	>;
+	formProps?: Omit<UseFormProps<InferInputOrDefault<Schema, any>, FormContext, FormOutput>, "resolver">;
 };
 
 /**
@@ -31,9 +29,10 @@ export type UseHookFormActionHookReturn<
 	ShapedErrors,
 	Data,
 	FormContext = any,
+	FormOutput = InferOutputOrDefault<Schema, any>,
 > = {
 	action: UseActionHookReturn<ServerError, Schema, ShapedErrors, Data>;
-	form: UseFormReturn<InferInputOrDefault<Schema, any>, FormContext, InferOutputOrDefault<Schema, any>>;
+	form: UseFormReturn<InferInputOrDefault<Schema, any>, FormContext, FormOutput>;
 	handleSubmitWithAction: (e?: React.BaseSyntheticEvent) => Promise<void>;
 	resetFormAndAction: () => void;
 };
@@ -48,14 +47,15 @@ export type UseHookFormOptimisticActionHookReturn<
 	Data,
 	State,
 	FormContext = any,
-> = Omit<UseHookFormActionHookReturn<ServerError, Schema, ShapedErrors, Data, FormContext>, "action"> & {
+	FormOutput = InferOutputOrDefault<Schema, any>,
+> = Omit<UseHookFormActionHookReturn<ServerError, Schema, ShapedErrors, Data, FormContext, FormOutput>, "action"> & {
 	action: UseOptimisticActionHookReturn<ServerError, Schema, ShapedErrors, Data, State>;
 };
 
 /**
  * Infer the type of the return object of the `useHookFormAction` hook.
  */
-export type InferUseHookFormActionHookReturn<T extends Function, FormContext = any> =
+export type InferUseHookFormActionHookReturn<T extends Function, FormContext = any, FormOutput = never> =
 	T extends SafeActionFn<
 		infer ServerError,
 		infer Schema extends StandardSchemaV1 | undefined,
@@ -63,13 +63,25 @@ export type InferUseHookFormActionHookReturn<T extends Function, FormContext = a
 		infer ShapedErrors,
 		infer Data
 	>
-		? UseHookFormActionHookReturn<ServerError, Schema, ShapedErrors, Data, FormContext>
+		? UseHookFormActionHookReturn<
+				ServerError,
+				Schema,
+				ShapedErrors,
+				Data,
+				FormContext,
+				[FormOutput] extends [never] ? InferOutputOrDefault<Schema, any> : FormOutput
+			>
 		: never;
 
 /**
  * Infer the type of the return object of the `useHookFormOptimisticAction` hook.
  */
-export type InferUseHookFormOptimisticActionHookReturn<T extends Function, State, FormContext = any> =
+export type InferUseHookFormOptimisticActionHookReturn<
+	T extends Function,
+	State,
+	FormContext = any,
+	FormOutput = never,
+> =
 	T extends SafeActionFn<
 		infer ServerError,
 		infer Schema extends StandardSchemaV1 | undefined,
@@ -77,5 +89,13 @@ export type InferUseHookFormOptimisticActionHookReturn<T extends Function, State
 		infer ShapedErrors,
 		infer Data
 	>
-		? UseHookFormOptimisticActionHookReturn<ServerError, Schema, ShapedErrors, Data, State, FormContext>
+		? UseHookFormOptimisticActionHookReturn<
+				ServerError,
+				Schema,
+				ShapedErrors,
+				Data,
+				State,
+				FormContext,
+				[FormOutput] extends [never] ? InferOutputOrDefault<Schema, any> : FormOutput
+			>
 		: never;

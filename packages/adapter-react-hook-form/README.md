@@ -109,6 +109,10 @@ export function LoginForm() {
 - `handleSubmitWithAction`: a function that handles form submission by automatically executing the action
 - `resetFormAndAction`: a function that resets the form and the action state
 
+### Schemas with transforms
+
+A resolver can return transformed values, which the action then validates and transforms again. This can also fail when the transform changes the input type. For a shared transforming Zod schema, use `zodResolver(schema, undefined, { raw: true })` to submit the original form values. Client validation still runs, and the server validates and transforms the input independently. This also applies to `useHookFormOptimisticAction`. See the [integration guide](https://next-safe-action.dev/docs/integrations/react-hook-form#schemas-with-transforms) for details.
+
 ## `useHookFormOptimisticAction`
 
 This hook is a wrapper around `useOptimisticAction` from next-safe-action and `useForm` from react-hook-form that makes it much easier to use safe actions with react-hook-form. It also maps validation errors to `FieldErrors` compatible with react-hook-form.
@@ -304,91 +308,22 @@ export type ErrorMapperProps = {
 
 ## `/hooks`
 
-### `HookProps`
+### Hook types
 
-Optional props for `useHookFormAction` and `useHookFormOptimisticAction`.
+`HookProps`, `UseHookFormActionHookReturn`, and `UseHookFormOptimisticActionHookReturn` accept an optional `FormOutput` type parameter after `FormContext`. It defaults to the schema output type. Set it to the schema input type when using a raw resolver.
 
-```typescript
-export type HookProps<ServerError, Schema extends StandardSchemaV1 | undefined, ShapedErrors, Data, FormContext = any> = {
-	errorMapProps?: ErrorMapperProps;
-	actionProps?: HookCallbacks<ServerError, Schema, ShapedErrors, Data>;
-	formProps?: Omit<UseFormProps<InferInputOrDefault<Schema, any>, FormContext, InferOutputOrDefault<Schema, any>>, "resolver">;
-};
-```
+### Infer types
 
-### `UseHookFormActionHookReturn`
-
-Type of the return object of the `useHookFormAction` hook.
+The inferred return types also accept an optional form output type after `FormContext`:
 
 ```typescript
-export type UseHookFormActionHookReturn<
-	ServerError,
-	Schema extends StandardSchemaV1 | undefined,
-	ShapedErrors,
-	Data,
-	FormContext = any,
-> = {
-	action: UseActionHookReturn<ServerError, Schema, ShapedErrors, Data>;
-	form: UseFormReturn<InferInputOrDefault<Schema, any>, FormContext, InferOutputOrDefault<Schema, any>>;
-	handleSubmitWithAction: (e?: React.BaseSyntheticEvent) => Promise<void>;
-	resetFormAndAction: () => void;
-};
+import type { InferUseHookFormActionHookReturn } from "@next-safe-action/adapter-react-hook-form/hooks";
+import type { z } from "zod";
+
+type RawFormReturn = InferUseHookFormActionHookReturn<typeof action, any, z.input<typeof schema>>;
 ```
 
-### `UseHookFormOptimisticActionHookReturn`
-
-Type of the return object of the `useHookFormOptimisticAction` hook.
-
-```typescript
-export type UseHookFormOptimisticActionHookReturn<
-	ServerError,
-	Schema extends StandardSchemaV1 | undefined,
-	ShapedErrors,
-	Data,
-	State,
-	FormContext = any,
-> = Omit<UseHookFormActionHookReturn<ServerError, Schema, ShapedErrors, Data, FormContext>, "action"> & {
-	action: UseOptimisticActionHookReturn<ServerError, Schema, ShapedErrors, Data, State>;
-};
-```
-
-## Infer types
-
-You can use these utility types exported from the `/hooks` path to infer the return types of the hooks.
-
-### `InferUseHookFormActionHookReturn`
-
-Infer the type of the return object of the `useHookFormAction` hook.
-
-```typescript
-export type InferUseHookFormActionHookReturn<T extends Function, FormContext = any> =
-	T extends SafeActionFn<
-		infer ServerError,
-		infer Schema extends StandardSchemaV1 | undefined,
-		any,
-		infer ShapedErrors,
-		infer Data
-	>
-		? UseHookFormActionHookReturn<ServerError, Schema, ShapedErrors, Data, FormContext>
-		: never;
-```
-
-### `InferUseHookFormOptimisticActionHookReturn`
-
-Infer the type of the return object of the `useHookFormOptimisticAction` hook.
-
-```typescript
-export type InferUseHookFormOptimisticActionHookReturn<T extends Function, State, FormContext = any> =
-	T extends SafeActionFn<
-		infer ServerError,
-		infer Schema extends StandardSchemaV1 | undefined,
-		any,
-		infer ShapedErrors,
-		infer Data
-	>
-		? UseHookFormOptimisticActionHookReturn<ServerError, Schema, ShapedErrors, Data, State, FormContext>
-		: never;
-```
+`InferUseHookFormOptimisticActionHookReturn` accepts the state type before `FormContext` and the form output type.
 
 # Preview releases powered by [pkg.pr.new](https://pkg.pr.new)
 

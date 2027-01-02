@@ -37,15 +37,20 @@ export function useHookFormActionErrorMapper<Schema extends StandardSchemaV1 | u
 	};
 }
 
+// Preserve the schema output when a resolver does not provide a specific output type.
+type FormOutputOrSchemaOutput<Schema, FormOutput> = 0 extends 1 & FormOutput
+	? InferOutputOrDefault<Schema, any>
+	: FormOutput;
+
 // ─── Shared Form Integration ────────────────────────────────────────
 
 /**
  * Internal helper that wires up a safe action result with react-hook-form.
  * Extracts the common logic shared by `useHookFormAction` and `useHookFormOptimisticAction`.
  */
-function useFormIntegration<Schema extends StandardSchemaV1 | undefined, FormContext>(
+function useFormIntegration<Schema extends StandardSchemaV1 | undefined, FormContext, FormOutput>(
 	action: { result: { validationErrors?: unknown }; executeAsync: (...args: any[]) => any; reset: () => void },
-	hookFormResolver: Resolver<InferInputOrDefault<Schema, any>, FormContext, InferOutputOrDefault<Schema, any>>,
+	hookFormResolver: Resolver<InferInputOrDefault<Schema, any>, FormContext, FormOutput>,
 	props?: {
 		errorMapProps?: ErrorMapperProps;
 		formProps?: Record<string, any>;
@@ -56,9 +61,13 @@ function useFormIntegration<Schema extends StandardSchemaV1 | undefined, FormCon
 		props?.errorMapProps
 	);
 
-	const form = useForm<InferInputOrDefault<Schema, any>, FormContext, InferOutputOrDefault<Schema, any>>({
+	const form = useForm<InferInputOrDefault<Schema, any>, FormContext, FormOutputOrSchemaOutput<Schema, FormOutput>>({
 		...props?.formProps,
-		resolver: hookFormResolver,
+		resolver: hookFormResolver as Resolver<
+			InferInputOrDefault<Schema, any>,
+			FormContext,
+			FormOutputOrSchemaOutput<Schema, FormOutput>
+		>,
 		// The mapper types its errors after the schema output, while `useForm` expects them after the input.
 		errors: hookFormValidationErrors as FieldErrors<InferInputOrDefault<Schema, any>> | undefined,
 	});
@@ -96,13 +105,24 @@ export function useHookFormAction<
 	ShapedErrors,
 	Data,
 	FormContext = any,
+	FormOutput extends InferInputOrDefault<Schema, any> | InferOutputOrDefault<Schema, any> = InferOutputOrDefault<
+		Schema,
+		any
+	>,
 >(
 	safeAction: SingleInputActionFn<ServerError, Schema, ShapedErrors, Data>,
-	hookFormResolver: Resolver<InferInputOrDefault<Schema, any>, FormContext, InferOutputOrDefault<Schema, any>>,
-	props?: HookProps<ServerError, Schema, ShapedErrors, Data, FormContext>
-): UseHookFormActionHookReturn<ServerError, Schema, ShapedErrors, Data, FormContext> {
+	hookFormResolver: Resolver<InferInputOrDefault<Schema, any>, FormContext, FormOutput>,
+	props?: HookProps<ServerError, Schema, ShapedErrors, Data, FormContext, FormOutput>
+): UseHookFormActionHookReturn<
+	ServerError,
+	Schema,
+	ShapedErrors,
+	Data,
+	FormContext,
+	FormOutputOrSchemaOutput<Schema, FormOutput>
+> {
 	const action = useAction(safeAction, props?.actionProps);
-	const { form, handleSubmitWithAction, resetFormAndAction } = useFormIntegration<Schema, FormContext>(
+	const { form, handleSubmitWithAction, resetFormAndAction } = useFormIntegration<Schema, FormContext, FormOutput>(
 		action,
 		hookFormResolver,
 		props
@@ -128,18 +148,30 @@ export function useHookFormOptimisticAction<
 	Data,
 	State,
 	FormContext = any,
+	FormOutput extends InferInputOrDefault<Schema, any> | InferOutputOrDefault<Schema, any> = InferOutputOrDefault<
+		Schema,
+		any
+	>,
 >(
 	safeAction: SingleInputActionFn<ServerError, Schema, ShapedErrors, Data>,
-	hookFormResolver: Resolver<InferInputOrDefault<Schema, any>, FormContext, InferOutputOrDefault<Schema, any>>,
-	props: HookProps<ServerError, Schema, ShapedErrors, Data, FormContext> & {
+	hookFormResolver: Resolver<InferInputOrDefault<Schema, any>, FormContext, FormOutput>,
+	props: HookProps<ServerError, Schema, ShapedErrors, Data, FormContext, FormOutput> & {
 		actionProps: {
 			currentState: State;
 			updateFn: (state: State, input: InferInputOrDefault<Schema, void>) => State;
 		};
 	}
-): UseHookFormOptimisticActionHookReturn<ServerError, Schema, ShapedErrors, Data, State, FormContext> {
+): UseHookFormOptimisticActionHookReturn<
+	ServerError,
+	Schema,
+	ShapedErrors,
+	Data,
+	State,
+	FormContext,
+	FormOutputOrSchemaOutput<Schema, FormOutput>
+> {
 	const action = useOptimisticAction(safeAction, props.actionProps);
-	const { form, handleSubmitWithAction, resetFormAndAction } = useFormIntegration<Schema, FormContext>(
+	const { form, handleSubmitWithAction, resetFormAndAction } = useFormIntegration<Schema, FormContext, FormOutput>(
 		action,
 		hookFormResolver,
 		props
