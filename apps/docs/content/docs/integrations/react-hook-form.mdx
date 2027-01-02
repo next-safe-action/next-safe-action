@@ -132,6 +132,18 @@ When the form is submitted:
 2. If valid, the data is sent to the server action
 3. Server-side validation errors are automatically mapped back to the form fields via react-hook-form's `errors` prop
 
+### Schemas with transforms
+
+Resolvers such as `zodResolver` return parsed values by default. The adapter sends those values to the action, which validates them against the input schema again. A transform may therefore run twice, or server validation may fail if the transform changes the input type. This can happen with a single submission.
+
+When the form and action use the same transforming Zod schema, use raw mode to send the original form values to the action:
+
+```tsx
+useHookFormAction(action, zodResolver(schema, undefined, { raw: true }));
+```
+
+Raw mode still runs client-side validation and transforms, but returns the original values to the submit handler. The server validates and transforms them independently. The same option works with `useHookFormOptimisticAction`; its optimistic update receives the original input. For other resolvers, check their equivalent option. The form's `handleSubmit` callback receives the resolver's output type, while the action accepts the schema's input type.
+
 ## Package entry points
 
 The adapter is split into two entry points:
@@ -580,6 +592,14 @@ const myAction = actionClient.inputSchema(schema).action(async ({ parsedInput })
 // Infer the hook return type:
 type MyHookReturn = InferUseHookFormActionHookReturn<typeof myAction>;
 ```
+
+For a raw resolver, specify the form output type after the form context type:
+
+```ts
+type RawHookReturn = InferUseHookFormActionHookReturn<typeof myAction, any, z.input<typeof schema>>;
+```
+
+The optimistic utility also accepts this type after its state and form context types.
 
 ### `InferUseHookFormOptimisticActionHookReturn`
 
