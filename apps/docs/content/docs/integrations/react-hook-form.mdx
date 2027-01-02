@@ -175,12 +175,12 @@ const { form, action, handleSubmitWithAction, resetFormAndAction } =
 			type: "SingleInputActionFn<ServerError, Schema, ShapedErrors, Data>",
 		},
 		hookFormResolver: {
-			description: "A react-hook-form validation resolver (e.g. zodResolver, valibotResolver, yupResolver).",
-			type: "Resolver<InferInput<Schema>, FormContext, InferOutput<Schema>>",
+			description: "A react-hook-form resolver. FormOutput is inferred as the schema input or output; an any-typed output uses the schema output for callback types.",
+			type: "Resolver<InferInput<Schema>, FormContext, FormOutput>",
 		},
 		props: {
 			description: "Optional props for the action hook, form hook, and error mapper.",
-			type: "HookProps<ServerError, Schema, ShapedErrors, Data, FormContext>",
+			type: "HookProps<ServerError, Schema, ShapedErrors, Data, FormContext, FormOutput>",
 			default: "undefined",
 		},
 	}}
@@ -259,8 +259,8 @@ const { form, action, handleSubmitWithAction, resetFormAndAction } =
 			type: "SingleInputActionFn<ServerError, Schema, ShapedErrors, Data>",
 		},
 		hookFormResolver: {
-			description: "A react-hook-form validation resolver.",
-			type: "Resolver<InferInput<Schema>, FormContext, InferOutput<Schema>>",
+			description: "A react-hook-form resolver. FormOutput is inferred as the schema input or output; an any-typed output uses the schema output for callback types.",
+			type: "Resolver<InferInput<Schema>, FormContext, FormOutput>",
 		},
 		props: {
 			description: "Required props object. Must include actionProps.currentState and actionProps.updateFn.",
